@@ -1,0 +1,4200 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "r-trax API",
+    "version": "1"
+  },
+  "components": {
+    "schemas": {
+      "Health": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "BucketInfo": {
+        "type": "object",
+        "properties": {
+          "binding": {
+            "type": "string"
+          },
+          "bucket": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "jurisdiction": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "unmapped",
+              "unbound"
+            ]
+          },
+          "signer": {
+            "type": "string",
+            "enum": [
+              "configured",
+              "no_profile",
+              "secret_missing"
+            ]
+          },
+          "publicOrigin": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "binding",
+          "bucket",
+          "jurisdiction",
+          "status",
+          "signer",
+          "publicOrigin",
+          "reasons"
+        ]
+      },
+      "ErrorBody": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "requestId"
+        ]
+      },
+      "ZonesResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ZoneDto"
+            }
+          },
+          "nextCursor": {
+            "type": "null"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          },
+          "fetchedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "complete",
+          "error",
+          "fetchedAt"
+        ]
+      },
+      "ZoneDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "account": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "sameAccount": {
+            "type": "boolean"
+          },
+          "planHint": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "free",
+              "pro",
+              "business",
+              "enterprise",
+              null
+            ]
+          },
+          "selectable": {
+            "type": "boolean"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "zone_not_active",
+                "other_account"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "account",
+          "sameAccount",
+          "planHint",
+          "selectable",
+          "reasons"
+        ]
+      },
+      "ZoneDetailResponse": {
+        "type": "object",
+        "properties": {
+          "zone": {
+            "$ref": "#/components/schemas/ZoneDto"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/ZoneCapabilities"
+          },
+          "dns": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "permission_missing",
+                  "unavailable"
+                ]
+              },
+              "truncated": {
+                "type": "boolean"
+              },
+              "error": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "details": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "code",
+                  "message"
+                ]
+              }
+            },
+            "required": [
+              "status",
+              "truncated",
+              "error"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HostDto"
+            }
+          },
+          "nextCursor": {
+            "type": "null"
+          },
+          "check": {
+            "$ref": "#/components/schemas/HostnameCheck"
+          },
+          "fetchedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "zone",
+          "capabilities",
+          "dns",
+          "items",
+          "nextCursor",
+          "check",
+          "fetchedAt"
+        ]
+      },
+      "ZoneCapabilities": {
+        "type": "object",
+        "properties": {
+          "worker": {
+            "$ref": "#/components/schemas/Capability"
+          },
+          "snippet": {
+            "$ref": "#/components/schemas/Capability"
+          },
+          "recommendedMode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "worker",
+              "snippet",
+              null
+            ]
+          }
+        },
+        "required": [
+          "worker",
+          "snippet",
+          "recommendedMode"
+        ]
+      },
+      "Capability": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "available",
+              "unavailable",
+              "unknown"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "plan",
+              "permission",
+              "permission_or_plan",
+              "other_account",
+              "quota",
+              "zone_not_active",
+              "transient",
+              "rejected",
+              null
+            ]
+          },
+          "permission": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "write": {
+            "type": "string",
+            "enum": [
+              "checked_at_apply"
+            ]
+          },
+          "used": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "limit": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "reason",
+          "permission",
+          "write",
+          "used",
+          "limit",
+          "message"
+        ]
+      },
+      "HostDto": {
+        "type": "object",
+        "properties": {
+          "hostname": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "exact",
+              "wildcard"
+            ]
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "A",
+                "AAAA",
+                "CNAME"
+              ]
+            }
+          },
+          "proxied": {
+            "type": "boolean"
+          },
+          "proxiable": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "not_proxied",
+              "not_proxiable"
+            ]
+          },
+          "usable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hostname",
+          "kind",
+          "types",
+          "proxied",
+          "proxiable",
+          "status",
+          "usable"
+        ]
+      },
+      "HostnameCheck": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "hostname": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "wildcard",
+              "not_proxied",
+              "not_proxiable",
+              "no_record",
+              "outside_zone",
+              "reserved",
+              "unknown"
+            ]
+          },
+          "coveredBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "hostname",
+          "status",
+          "coveredBy",
+          "message"
+        ]
+      },
+      "TrackValidation": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            }
+          },
+          "pointerKey": {
+            "type": "string"
+          },
+          "rewrite": {
+            "type": "object",
+            "properties": {
+              "stable": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string"
+                  },
+                  "key": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "url",
+                  "key"
+                ]
+              },
+              "pinned": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string"
+                  },
+                  "key": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "url",
+                  "key"
+                ]
+              }
+            },
+            "required": [
+              "stable",
+              "pinned"
+            ]
+          },
+          "bucket": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BucketInfo"
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              }
+            ]
+          },
+          "hostname": {
+            "$ref": "#/components/schemas/HostnameCheck"
+          },
+          "capabilities": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ZoneCapabilities"
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              }
+            ]
+          },
+          "snippet": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "expression": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "expression"
+            ]
+          },
+          "routes": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "plan": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannedChange"
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "issues",
+          "warnings",
+          "pointerKey",
+          "rewrite",
+          "bucket",
+          "hostname",
+          "capabilities",
+          "snippet",
+          "routes",
+          "plan"
+        ]
+      },
+      "Issue": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "field": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "conflictsWith": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "code",
+          "reason",
+          "field",
+          "message"
+        ]
+      },
+      "PlannedChange": {
+        "type": "object",
+        "properties": {
+          "zoneId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "snippet",
+              "snippet_rule",
+              "worker_route"
+            ]
+          },
+          "key": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "create",
+              "update",
+              "keep",
+              "delete",
+              "release"
+            ]
+          }
+        },
+        "required": [
+          "zoneId",
+          "kind",
+          "key",
+          "action"
+        ]
+      },
+      "ValidateInput": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/TrackInput"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "trackId": {
+                "type": "string",
+                "maxLength": 64
+              }
+            }
+          }
+        ]
+      },
+      "TrackInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "storage": {
+            "type": "object",
+            "properties": {
+              "binding": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+              },
+              "prefix": {
+                "type": "string"
+              },
+              "pointerFile": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "binding",
+              "prefix",
+              "pointerFile"
+            ]
+          },
+          "route": {
+            "type": "object",
+            "properties": {
+              "zoneId": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{32}$"
+              },
+              "hostname": {
+                "type": "string"
+              },
+              "mount": {
+                "type": "string"
+              },
+              "suffix": {
+                "type": "string"
+              },
+              "stripSuffix": {
+                "type": "boolean",
+                "default": true
+              }
+            },
+            "required": [
+              "zoneId",
+              "hostname",
+              "mount",
+              "suffix"
+            ]
+          },
+          "delivery": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "worker",
+                  "snippet"
+                ]
+              },
+              "pointerTtlSeconds": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 86400,
+                "default": 60
+              },
+              "indexFile": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "pinnedPaths": {
+                "type": "string",
+                "enum": [
+                  "tagged",
+                  "numeric"
+                ],
+                "default": "tagged"
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "storage",
+          "route",
+          "delivery"
+        ]
+      },
+      "TrackResult": {
+        "type": "object",
+        "properties": {
+          "track": {
+            "$ref": "#/components/schemas/TrackDto"
+          },
+          "operation": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OperationDto"
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "track",
+          "operation"
+        ]
+      },
+      "TrackDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "shortId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "config": {
+            "$ref": "#/components/schemas/TrackConfig"
+          },
+          "revision": {
+            "type": "number"
+          },
+          "appliedRevision": {
+            "type": "number"
+          },
+          "live": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrackConfig"
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              }
+            ]
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "routeStatus": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "applying",
+              "propagating",
+              "accepted",
+              "verified",
+              "error",
+              "uncertain",
+              "drift",
+              "disabled"
+            ]
+          },
+          "routeError": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          },
+          "routeCheckedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "templateOutdated": {
+            "type": "boolean"
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CfResourceDto"
+            }
+          },
+          "bucket": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BucketInfo"
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              }
+            ]
+          },
+          "storageStatus": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "unbound",
+              "unmapped",
+              "mismatch"
+            ]
+          },
+          "storageLocked": {
+            "type": "boolean"
+          },
+          "pointerKey": {
+            "type": "string"
+          },
+          "pointer": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "revision": {
+                "type": "number"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "service",
+                  "external"
+                ]
+              },
+              "observedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "value",
+              "revision",
+              "source",
+              "observedAt"
+            ]
+          },
+          "urls": {
+            "type": "object",
+            "properties": {
+              "stableTemplate": {
+                "type": "string"
+              },
+              "pinnedTemplate": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "stableTemplate",
+              "pinnedTemplate"
+            ]
+          },
+          "unfinishedOperations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperationDto"
+            }
+          },
+          "createdBy": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "shortId",
+          "name",
+          "config",
+          "revision",
+          "appliedRevision",
+          "live",
+          "ready",
+          "routeStatus",
+          "routeError",
+          "routeCheckedAt",
+          "templateOutdated",
+          "resources",
+          "bucket",
+          "storageStatus",
+          "storageLocked",
+          "pointerKey",
+          "pointer",
+          "urls",
+          "unfinishedOperations",
+          "createdBy",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "TrackConfig": {
+        "type": "object",
+        "properties": {
+          "storage": {
+            "type": "object",
+            "properties": {
+              "binding": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+              },
+              "prefix": {
+                "type": "string"
+              },
+              "pointerFile": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "binding",
+              "prefix",
+              "pointerFile"
+            ]
+          },
+          "route": {
+            "type": "object",
+            "properties": {
+              "zoneId": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{32}$"
+              },
+              "hostname": {
+                "type": "string"
+              },
+              "mount": {
+                "type": "string"
+              },
+              "suffix": {
+                "type": "string"
+              },
+              "stripSuffix": {
+                "type": "boolean",
+                "default": true
+              }
+            },
+            "required": [
+              "zoneId",
+              "hostname",
+              "mount",
+              "suffix"
+            ]
+          },
+          "delivery": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "worker",
+                  "snippet"
+                ]
+              },
+              "pointerTtlSeconds": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 86400,
+                "default": 60
+              },
+              "indexFile": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "pinnedPaths": {
+                "type": "string",
+                "enum": [
+                  "tagged",
+                  "numeric"
+                ],
+                "default": "tagged"
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "storage",
+          "route",
+          "delivery",
+          "enabled"
+        ]
+      },
+      "CfResourceDto": {
+        "type": "object",
+        "properties": {
+          "zoneId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "snippet",
+              "snippet_rule",
+              "worker_route"
+            ]
+          },
+          "key": {
+            "type": "string"
+          },
+          "ownership": {
+            "type": "string",
+            "enum": [
+              "managed",
+              "external"
+            ]
+          },
+          "shared": {
+            "type": "boolean"
+          },
+          "check": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "ok",
+              "missing",
+              "drift",
+              "unknown",
+              null
+            ]
+          },
+          "detail": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {}
+          },
+          "appliedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checkedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "zoneId",
+          "kind",
+          "key",
+          "ownership",
+          "shared",
+          "check",
+          "detail",
+          "appliedAt",
+          "checkedAt"
+        ]
+      },
+      "OperationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "track_apply",
+              "version_finalize",
+              "version_abort",
+              "version_import",
+              "activation"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "running",
+              "succeeded",
+              "failed",
+              "conflict"
+            ]
+          },
+          "trackId": {
+            "type": "string"
+          },
+          "versionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "progress": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "done": {
+                "type": "number"
+              },
+              "total": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "done",
+              "total"
+            ]
+          },
+          "result": {},
+          "error": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          },
+          "retryAfterSeconds": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "finishedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "state",
+          "trackId",
+          "versionId",
+          "progress",
+          "error",
+          "retryAfterSeconds",
+          "createdAt",
+          "updatedAt",
+          "finishedAt"
+        ]
+      },
+      "TrackPatch": {
+        "type": "object",
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "storage": {
+            "type": "object",
+            "properties": {
+              "binding": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+              },
+              "prefix": {
+                "type": "string"
+              },
+              "pointerFile": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "binding",
+              "prefix",
+              "pointerFile"
+            ]
+          },
+          "route": {
+            "type": "object",
+            "properties": {
+              "zoneId": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{32}$"
+              },
+              "hostname": {
+                "type": "string"
+              },
+              "mount": {
+                "type": "string"
+              },
+              "suffix": {
+                "type": "string"
+              },
+              "stripSuffix": {
+                "type": "boolean",
+                "default": true
+              }
+            },
+            "required": [
+              "zoneId",
+              "hostname",
+              "mount",
+              "suffix"
+            ]
+          },
+          "delivery": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "worker",
+                  "snippet"
+                ]
+              },
+              "pointerTtlSeconds": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 86400,
+                "default": 60
+              },
+              "indexFile": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "pinnedPaths": {
+                "type": "string",
+                "enum": [
+                  "tagged",
+                  "numeric"
+                ],
+                "default": "tagged"
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "expectedRevision"
+        ]
+      },
+      "ReconcileInput": {
+        "type": "object",
+        "properties": {
+          "overwriteDrift": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "TrackSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "hostname": {
+            "type": "string"
+          },
+          "mount": {
+            "type": "string"
+          },
+          "suffix": {
+            "type": "string"
+          },
+          "binding": {
+            "type": "string"
+          },
+          "storagePrefix": {
+            "type": "string"
+          },
+          "pointerFile": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "worker",
+              "snippet"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "routeStatus": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "applying",
+              "propagating",
+              "accepted",
+              "verified",
+              "error",
+              "uncertain",
+              "drift",
+              "disabled"
+            ]
+          },
+          "revision": {
+            "type": "number"
+          },
+          "appliedRevision": {
+            "type": "number"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "pointerValue": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pointerSource": {
+            "type": "string",
+            "enum": [
+              "none",
+              "service",
+              "external"
+            ]
+          },
+          "pointerObservedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stableTemplate": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "hostname",
+          "mount",
+          "suffix",
+          "binding",
+          "storagePrefix",
+          "pointerFile",
+          "mode",
+          "enabled",
+          "routeStatus",
+          "revision",
+          "appliedRevision",
+          "ready",
+          "pointerValue",
+          "pointerSource",
+          "pointerObservedAt",
+          "stableTemplate",
+          "updatedAt"
+        ]
+      },
+      "HistoryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "at": {
+            "type": "string"
+          },
+          "trackId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "actor": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ]
+          },
+          "action": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "succeeded",
+              "failed",
+              "interrupted",
+              "conflict"
+            ]
+          },
+          "oldValue": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "newValue": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "revision": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "versionOrigin": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "uploaded",
+              "imported",
+              null
+            ]
+          },
+          "operationId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "details": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "trackId",
+          "actor",
+          "action",
+          "outcome",
+          "oldValue",
+          "newValue",
+          "revision",
+          "versionOrigin",
+          "operationId",
+          "requestId",
+          "details"
+        ]
+      },
+      "VersionDto": {
+        "type": "object",
+        "properties": {
+          "trackId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "uploading",
+              "verifying",
+              "ready",
+              "aborted"
+            ]
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "uploaded",
+              "imported"
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "fileCount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "totalBytes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "verifyError": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "retryable": {
+                "type": "boolean"
+              },
+              "counts": {
+                "type": "object",
+                "properties": {
+                  "missing": {
+                    "type": "number"
+                  },
+                  "sizeMismatch": {
+                    "type": "number"
+                  },
+                  "unexpected": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "missing",
+                  "sizeMismatch",
+                  "unexpected"
+                ]
+              },
+              "truncated": {
+                "type": "boolean"
+              },
+              "problems": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "problem": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "problem"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "retryable",
+              "counts",
+              "truncated",
+              "problems"
+            ]
+          },
+          "createdBy": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "frozenAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "readyAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "abortedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "urls": {
+            "type": "object",
+            "properties": {
+              "stableTemplate": {
+                "type": "string"
+              },
+              "pinnedTemplate": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "baseUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "previewUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "stableTemplate",
+              "pinnedTemplate",
+              "baseUrl",
+              "previewUrl"
+            ]
+          }
+        },
+        "required": [
+          "trackId",
+          "id",
+          "state",
+          "origin",
+          "active",
+          "fileCount",
+          "totalBytes",
+          "verifyError",
+          "createdBy",
+          "createdAt",
+          "frozenAt",
+          "readyAt",
+          "abortedAt",
+          "urls"
+        ]
+      },
+      "VersionInput": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "maxLength": 64
+          }
+        }
+      },
+      "FileDto": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "size": {
+            "type": "number"
+          },
+          "contentType": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "single",
+              "multipart",
+              "imported"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "uploaded",
+              "aborted"
+            ]
+          },
+          "uploadId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "partSize": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "partCount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "urls": {
+            "type": "object",
+            "properties": {
+              "pinned": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "stable": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "pinned",
+              "stable"
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "size",
+          "contentType",
+          "mode",
+          "status",
+          "uploadId",
+          "partSize",
+          "partCount",
+          "urls"
+        ]
+      },
+      "UploadItemDto": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending"
+                ]
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "single"
+                ]
+              },
+              "method": {
+                "type": "string",
+                "enum": [
+                  "PUT"
+                ]
+              },
+              "url": {
+                "type": "string"
+              },
+              "headers": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "expiresAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "status",
+              "mode",
+              "method",
+              "url",
+              "headers",
+              "expiresAt"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending"
+                ]
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "multipart"
+                ]
+              },
+              "uploadId": {
+                "type": "string"
+              },
+              "partSize": {
+                "type": "number"
+              },
+              "partCount": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "path",
+              "status",
+              "mode",
+              "uploadId",
+              "partSize",
+              "partCount"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "uploaded"
+                ]
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "single",
+                  "multipart"
+                ]
+              },
+              "uploadId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "status",
+              "mode"
+            ]
+          }
+        ]
+      },
+      "UploadFileInput": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "cacheControl": {
+            "type": "string"
+          },
+          "contentEncoding": {
+            "type": "string"
+          },
+          "contentDisposition": {
+            "type": "string"
+          },
+          "contentLanguage": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "size",
+          "contentType"
+        ],
+        "additionalProperties": false
+      },
+      "PartUrlDto": {
+        "type": "object",
+        "properties": {
+          "partNumber": {
+            "type": "number"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "PUT"
+            ]
+          },
+          "url": {
+            "type": "string"
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "expiresAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "partNumber",
+          "method",
+          "url",
+          "headers",
+          "expiresAt"
+        ]
+      },
+      "CurrentDto": {
+        "type": "object",
+        "properties": {
+          "trackId": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "valid": {
+            "type": "boolean"
+          },
+          "versionState": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "uploading",
+              "verifying",
+              "ready",
+              "aborted",
+              null
+            ]
+          },
+          "revision": {
+            "type": "number"
+          },
+          "etag": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "none",
+              "service",
+              "external"
+            ]
+          },
+          "drift": {
+            "type": "boolean"
+          },
+          "pendingOperationId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "previousVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "observedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "urls": {
+            "type": "object",
+            "properties": {
+              "stableTemplate": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "stableTemplate"
+            ]
+          }
+        },
+        "required": [
+          "trackId",
+          "version",
+          "valid",
+          "versionState",
+          "revision",
+          "etag",
+          "source",
+          "drift",
+          "pendingOperationId",
+          "previousVersion",
+          "observedAt",
+          "urls"
+        ]
+      },
+      "ActivationInput": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "expectedPointerEtag": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "version",
+          "expectedRevision",
+          "expectedPointerEtag"
+        ],
+        "additionalProperties": false
+      },
+      "MeDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "user",
+              "service"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "admin": {
+            "type": "boolean"
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "trackId": {
+                  "type": "string"
+                },
+                "read": {
+                  "type": "boolean"
+                },
+                "upload": {
+                  "type": "boolean"
+                },
+                "activate": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "trackId",
+                "read",
+                "upload",
+                "activate"
+              ]
+            }
+          },
+          "limits": {
+            "type": "object",
+            "properties": {
+              "urlsPerRequest": {
+                "type": "number"
+              },
+              "singleMaxBytes": {
+                "type": "number"
+              },
+              "partBytes": {
+                "type": "number"
+              },
+              "urlTtlSeconds": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "urlsPerRequest",
+              "singleMaxBytes",
+              "partBytes",
+              "urlTtlSeconds"
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "admin",
+          "tracks",
+          "limits"
+        ]
+      },
+      "UserDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "admin": {
+            "type": "boolean"
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "trackId": {
+                  "type": "string"
+                },
+                "read": {
+                  "type": "boolean"
+                },
+                "upload": {
+                  "type": "boolean"
+                },
+                "activate": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "trackId",
+                "read",
+                "upload",
+                "activate"
+              ]
+            }
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "admin",
+          "tracks",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "UserInput": {
+        "type": "object",
+        "properties": {
+          "admin": {
+            "type": "boolean"
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "trackId": {
+                  "type": "string"
+                },
+                "read": {
+                  "type": "boolean"
+                },
+                "upload": {
+                  "type": "boolean"
+                },
+                "activate": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "trackId",
+                "read",
+                "upload",
+                "activate"
+              ]
+            },
+            "maxItems": 1000
+          }
+        },
+        "required": [
+          "admin",
+          "tracks"
+        ]
+      }
+    },
+    "parameters": {}
+  },
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "The Worker is running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/buckets": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "R2 bindings of this Worker",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BucketInfo"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/zones": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "true bypasses the 5-minute cache"
+            },
+            "required": false,
+            "description": "true bypasses the 5-minute cache",
+            "name": "refresh",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Zones the API token can read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZonesResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/zones/{zoneId}/hosts": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            "required": true,
+            "name": "zoneId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "true bypasses the 5-minute cache"
+            },
+            "required": false,
+            "description": "true bypasses the 5-minute cache",
+            "name": "refresh",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 253
+            },
+            "required": false,
+            "name": "hostname",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Zone, capabilities, proxied hosts and an optional hostname check",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZoneDetailResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tracks/validate": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Issues, warnings and the resource plan; nothing is stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackValidation"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tracks": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrackInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The track and its apply operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tracks the caller can read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TrackSummaryDto"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tracks/{t}": {
+      "patch": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "t",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrackPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done (operation finished or null)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackResult"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Not finished: call POST /operations/{id}/continue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "t",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The track",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tracks/{t}/disable": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "t",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done (operation finished or null)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackResult"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Not finished: call POST /operations/{id}/continue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tracks/{t}/reconcile": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "t",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReconcileInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done (operation finished or null)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackResult"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Not finished: call POST /operations/{id}/continue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tracks/{t}/history": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "t",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Track events, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/HistoryDto"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tracks/{t}/versions": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "t",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Versions, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/VersionDto"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "t",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The reserved version (uploading)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "$ref": "#/components/schemas/VersionDto"
+                    }
+                  },
+                  "required": [
+                    "version"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tracks/{t}/versions/{v}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "t",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "v",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The version and its unfinished finalize, abort or import",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "$ref": "#/components/schemas/VersionDto"
+                    },
+                    "operation": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/OperationDto"
+                        },
+                        {
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "operation"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tracks/{t}/versions/{v}/files": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "t",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "v",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Registered files in byte order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FileDto"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tracks/{t}/versions/{v}/uploads": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "t",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "v",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/UploadFileInput"
+                    },
+                    "minItems": 1,
+                    "maxItems": 1000
+                  }
+                },
+                "required": [
+                  "files"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One item per requested file, same order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/UploadItemDto"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tracks/{t}/versions/{v}/uploads/{u}/parts": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "t",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "v",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "u",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "partNumbers": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "minItems": 1,
+                    "maxItems": 1000
+                  }
+                },
+                "required": [
+                  "partNumbers"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One presigned part URL per requested part number, same order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PartUrlDto"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tracks/{t}/versions/{v}/finalize": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "t",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "v",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verification finished (operation succeeded or failed), or the version was already ready (operation null)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "$ref": "#/components/schemas/VersionDto"
+                    },
+                    "operation": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/OperationDto"
+                        },
+                        {
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "operation"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Still running: call POST /operations/{id}/continue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "$ref": "#/components/schemas/VersionDto"
+                    },
+                    "operation": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/OperationDto"
+                        },
+                        {
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "operation"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tracks/{t}/versions/{v}/abort": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "t",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "v",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The version is aborted and its multipart sessions are cancelled (operation null when nothing was left to do)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "$ref": "#/components/schemas/VersionDto"
+                    },
+                    "operation": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/OperationDto"
+                        },
+                        {
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "operation"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Still running: call POST /operations/{id}/continue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "$ref": "#/components/schemas/VersionDto"
+                    },
+                    "operation": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/OperationDto"
+                        },
+                        {
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "operation"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tracks/{t}/imports": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "t",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "version"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The imported version; while operation.state is running, call POST /operations/{id}/continue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "$ref": "#/components/schemas/VersionDto"
+                    },
+                    "operation": {
+                      "$ref": "#/components/schemas/OperationDto"
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "operation"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tracks/{t}/versions/{v}/uploads/{u}/complete": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "t",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "v",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "u",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file is complete (part facts are read from R2)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadItemDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tracks/{t}/current": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "t",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The live pointer value (read from R2) with its revision and etag",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tracks/{t}/activations": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "t",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivationInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The pointer names the version (operation.result.changed tells whether it was written)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "current": {
+                      "$ref": "#/components/schemas/CurrentDto"
+                    },
+                    "operation": {
+                      "$ref": "#/components/schemas/OperationDto"
+                    }
+                  },
+                  "required": [
+                    "current",
+                    "operation"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Not finished: call POST /operations/{id}/continue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "current": {
+                      "$ref": "#/components/schemas/CurrentDto"
+                    },
+                    "operation": {
+                      "$ref": "#/components/schemas/OperationDto"
+                    }
+                  },
+                  "required": [
+                    "current",
+                    "operation"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "The caller's identity and limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Registered users",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/UserDto"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/history": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "User-management events, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/HistoryDto"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/{email}": {
+      "put": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 254,
+              "format": "email"
+            },
+            "required": true,
+            "name": "email",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The stored user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 254,
+              "format": "email"
+            },
+            "required": true,
+            "name": "email",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "operation": {
+                      "$ref": "#/components/schemas/OperationDto"
+                    }
+                  },
+                  "required": [
+                    "operation"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/{id}/continue": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The operation is finished",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "operation": {
+                      "$ref": "#/components/schemas/OperationDto"
+                    }
+                  },
+                  "required": [
+                    "operation"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Still running: call continue again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "operation": {
+                      "$ref": "#/components/schemas/OperationDto"
+                    }
+                  },
+                  "required": [
+                    "operation"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error (see code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {}
+}

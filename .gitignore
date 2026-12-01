@@ -1,0 +1,33 @@
+# Secrets: never commit. Only the example file is tracked.
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Build and tool output
+dist/
+dist-ssr/
+coverage/
+*.tsbuildinfo
+*.local
+.wrangler/
+.vite/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Local agent and editor state
+.claude/
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.sw?
+
+# OS
+.DS_Store
+Thumbs.db

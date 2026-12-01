@@ -1,0 +1,19 @@
+{
+	"rules": [
+		{
+			"allowed": {
+				"origins": ["https://admin.example.org"],
+				"methods": ["PUT"],
+				"headers": [
+					"content-type",
+					"if-none-match",
+					"cache-control",
+					"content-encoding",
+					"content-disposition",
+					"content-language"
+				]
+			},
+			"maxAgeSeconds": 3600
+		}
+	]
+}

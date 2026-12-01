@@ -1,0 +1,26 @@
+// Accepted corpus of design 01 §3.1 with its public (encoded) form.
+export const ACCEPTED: [string, string][] = [
+	["index.html", "index.html"],
+	["assets/app.js", "assets/app.js"],
+	[".well-known/security.txt", ".well-known/security.txt"],
+	[
+		"docs/Руководство.pdf",
+		"docs/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%BE.pdf",
+	],
+	["my file (1).txt", "my%20file%20(1).txt"],
+	["100%.txt", "100%25.txt"],
+	["a+b&c=d.txt", "a%2Bb%26c%3Dd.txt"],
+	["q?x#y.txt", "q%3Fx%23y.txt"],
+	["a;b,c@d$e", "a%3Bb%2Cc%40d%24e"],
+	["a%20b", "a%2520b"],
+	["a%252fb", "a%25252fb"],
+	["é", "%C3%A9"],
+	["é", "e%CC%81"],
+	["a/.../b", "a/.../b"],
+	["..a", "..a"],
+	["x/~v/y", "x/~v/y"],
+	["~v2/file", "~v2/file"],
+	["123/x", "123/x"],
+	["2024", "2024"],
+	["12a/x", "12a/x"],
+];

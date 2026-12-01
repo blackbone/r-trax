@@ -1,0 +1,45 @@
+# Copy to .dev.vars for local development (`npm run dev`). All values are dummies.
+# Because wrangler.jsonc declares secrets.required, Wrangler loads from .dev.vars only the declared
+# secrets and overrides of vars that already exist in wrangler.jsonc.
+
+# --- Secrets (production: `wrangler secret put <NAME>`) ---
+# Cloudflare API token (Zone Read, DNS Read, Workers Routes Edit, Snippets Edit); used only by worker/cloudflare.ts.
+CF_API_TOKEN=dummy-cloudflare-api-token
+# R2 S3 access key id of signing profile DEFAULT (Object Read & Write on the buckets using it).
+R2_SIGNER_DEFAULT_ACCESS_KEY_ID=dummy-access-key-id
+# Matching R2 S3 secret access key; used only by worker/signer.ts.
+R2_SIGNER_DEFAULT_SECRET_ACCESS_KEY=dummy-secret-access-key
+
+# --- Optional overrides of vars from wrangler.jsonc (uncomment to change locally) ---
+# The single hostname that serves the admin UI and API (localhost is always admin in `vite dev`).
+# ADMIN_HOSTNAME=r-trax.example.org
+# Cloudflare Access team domain, used as JWT issuer and JWKS origin.
+# ACCESS_TEAM_DOMAIN=https://example.cloudflareaccess.com
+# Audience (AUD) tag of the Access application protecting ADMIN_HOSTNAME.
+# ACCESS_AUD=0000000000000000000000000000000000000000000000000000000000000000
+# Cloudflare account id that owns the zones and R2 buckets.
+# CF_ACCOUNT_ID=00000000000000000000000000000000
+# Worker script name; must equal "name" in wrangler.jsonc.
+# WORKER_NAME=r-trax
+# JSON map of R2 binding name -> { bucket, jurisdiction?, accountId?, signer?, publicOrigin? }.
+# BUCKETS={"R2_WEB":{"bucket":"example-web","signer":"DEFAULT"}}
+# Largest file uploaded with a single presigned PUT, in bytes; larger files use multipart.
+# UPLOAD_SINGLE_MAX_BYTES=536870912
+# Multipart part size in bytes (5 MiB .. 5 GiB).
+# UPLOAD_PART_BYTES=67108864
+# Lifetime of presigned upload URLs in seconds (60 .. 604800).
+# UPLOAD_URL_TTL_SECONDS=900
+# Maximum upload URLs issued per request (1 .. 1000).
+# UPLOAD_URLS_PER_REQUEST=25
+# Work units one request may spend before returning a resumable operation.
+# STEP_BUDGET=28
+# R2 list pages (1000 keys each) verified per finalize/import step (1 .. 100).
+# VERIFY_PAGES_PER_STEP=1
+# Seconds a Worker-mode route table is kept per isolate; 0 = read D1 on every public request (0 .. 300).
+# ROUTE_CACHE_SECONDS=60
+
+# --- Opt-in live R2 test only (never used by `npm test`) ---
+# S3 access key id of a disposable test bucket.
+# API_KEY_ID=dummy-live-test-key-id
+# Matching S3 secret access key.
+# SECRET_ACCESS_KEY=dummy-live-test-secret

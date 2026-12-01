@@ -1,0 +1,5 @@
+{
+	"currency": "EUR",
+	"featureFlags": { "newCheckout": true, "giftCards": false },
+	"maxCartItems": 50
+}

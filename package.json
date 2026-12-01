@@ -1,0 +1,49 @@
+{
+	"name": "r-trax",
+	"private": true,
+	"version": "0.0.0",
+	"type": "module",
+	"license": "MIT",
+	"engines": {
+		"node": ">=22.12"
+	},
+	"scripts": {
+		"dev": "vite",
+		"build": "tsc -b && vite build",
+		"preview": "npm run build && vite preview",
+		"deploy": "npm run build && wrangler deploy",
+		"check": "biome check .",
+		"fix": "biome check --write .",
+		"typecheck": "tsc -b",
+		"test": "vitest run",
+		"openapi": "vitest run test/openapi.test.ts -u",
+		"cf-typegen": "wrangler types --strict-vars=false",
+		"db:migrate:local": "wrangler d1 migrations apply r-trax --local",
+		"db:migrate:remote": "wrangler d1 migrations apply r-trax --remote",
+		"db:seed:local": "wrangler d1 execute r-trax --local --file examples/dev-seed.sql"
+	},
+	"dependencies": {
+		"@hono/zod-openapi": "1.6.3",
+		"aws4fetch": "1.0.20",
+		"hono": "4.13.23",
+		"jose": "6.2.19",
+		"react": "19.3.1",
+		"react-dom": "19.3.1",
+		"zod": "4.6.7"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.6.9",
+		"@cloudflare/vite-plugin": "1.70.2",
+		"@cloudflare/vitest-plugin": "1.10.2",
+		"@msw/cloudflare": "0.2.0",
+		"@types/node": "26.6.11",
+		"@types/react": "19.3.3",
+		"@types/react-dom": "19.3.0",
+		"@vitejs/plugin-react": "6.3.0",
+		"msw": "3.0.8",
+		"typescript": "7.0.2",
+		"vite": "8.4.0",
+		"vitest": "5.1.2",
+		"wrangler": "4.170.0"
+	}
+}
