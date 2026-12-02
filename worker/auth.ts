@@ -129,15 +129,8 @@ type PermRow = {
 	can_activate: number | null;
 };
 
-/** §6.2. Throws unauthenticated | user_not_registered | setup_incomplete. */
-export async function authenticate(
-	request: Request,
-	env: Env,
-	cfg: Config,
-	requestId?: string,
-): Promise<Identity> {
-	const dev = devIdentity(request);
-	if (dev) return dev;
+/** Throws setup_incomplete while ACCESS_TEAM_DOMAIN or ACCESS_AUD is empty: no Access, no admin. */
+export function assertAccessConfigured(cfg: Config): void {
 	const missing = [
 		...(cfg.accessTeamDomain ? [] : ["ACCESS_TEAM_DOMAIN"]),
 		...(cfg.accessAud ? [] : ["ACCESS_AUD"]),
@@ -148,6 +141,18 @@ export async function authenticate(
 			`Cloudflare Access is not configured: set ${missing.join(" and ")} in wrangler.jsonc and deploy again.`,
 			{ missing },
 		);
+}
+
+/** §6.2. Throws unauthenticated | user_not_registered | setup_incomplete. */
+export async function authenticate(
+	request: Request,
+	env: Env,
+	cfg: Config,
+	requestId?: string,
+): Promise<Identity> {
+	const dev = devIdentity(request);
+	if (dev) return dev;
+	assertAccessConfigured(cfg);
 	const claims = await verifyAccessJwt(request, cfg);
 	if (claims.email) {
 		const email = claims.email.toLowerCase();

@@ -592,7 +592,11 @@ describe("cloudflare client: budget, logging, setup", () => {
 	it("missing CF_API_TOKEN → setup_incomplete naming only the variable", () => {
 		const e = (() => {
 			try {
-				cloudflareApi({ ...env, CF_API_TOKEN: "" }, new Budget(1), () => {});
+				cloudflareApi(
+					{ ...env, CF_API_TOKEN: "" } as Env,
+					new Budget(1),
+					() => {},
+				);
 			} catch (e) {
 				return e;
 			}

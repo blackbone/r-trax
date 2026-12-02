@@ -5,7 +5,7 @@ This page shows how to publish from a script or a CI job: the credentials it nee
 ## What CI needs
 
 - An Access **service token** (client id and client secret) accepted by a Service Auth policy on the admin application. Setup is in [access](./access.md).
-- The API base URL, for example `https://r-trax.example.org/api/v1`.
+- The API base URL, for example `https://r-trax.<subdomain>.workers.dev/api/v1`.
 - Nothing else. File bytes go straight to R2 through short-lived presigned URLs, so no bucket key is stored in CI. The Cloudflare API token and the R2 signing secrets live only in the Worker.
 
 In v1 every service token is a master administrator. It can create and delete tracks, manage users and activate any version. Keep it in your CI's secret store, use one token per pipeline, and rotate it if it leaks. Per-track permissions apply to people, not to service tokens.
@@ -13,7 +13,7 @@ In v1 every service token is a master administrator. It can create and delete tr
 Variables used by all examples:
 
 ```sh
-export RTRAX=https://r-trax.example.org/api/v1
+export RTRAX=https://r-trax.<subdomain>.workers.dev/api/v1
 export CF_ACCESS_CLIENT_ID=…  CF_ACCESS_CLIENT_SECRET=…          # Access service token
 rtrax() { curl -fsS -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
                -H 'Content-Type: application/json' "$@"; }
@@ -58,7 +58,7 @@ Notes for scripts:
 `examples/publish.sh` is a short POSIX shell script. It needs `curl` (7.76 or later), `jq` and `file`.
 
 ```sh
-export RTRAX=https://r-trax.example.org/api/v1
+export RTRAX=https://r-trax.<subdomain>.workers.dev/api/v1
 export CF_ACCESS_CLIENT_ID=…  CF_ACCESS_CLIENT_SECRET=…
 
 sh examples/publish.sh website dist 3f2a9c1d7b6e       # reserve, upload, finalize; prints the version id
@@ -94,7 +94,7 @@ Needs bash 4.4 or later, curl 7.76 or later, `jq` and `file`. GitHub's Ubuntu ru
 # rtrax-ci.sh activate <track> <version>         point the track at a ready version (rollback: an older one)
 # Needs bash 4.4+, curl 7.76+, jq, file. Environment: RTRAX, CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SECRET.
 set -euo pipefail
-: "${RTRAX:?set RTRAX to the API base URL, e.g. https://r-trax.example.org/api/v1}"
+: "${RTRAX:?set RTRAX to the API base URL, e.g. https://r-trax.<subdomain>.workers.dev/api/v1}"
 
 die() { echo "$*" >&2; exit 1; }
 key() { uuidgen 2>/dev/null || od -An -N16 -tx1 /dev/urandom | tr -d ' \n'; }
@@ -265,7 +265,7 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     env:
-      RTRAX: https://r-trax.example.org/api/v1
+      RTRAX: https://r-trax.<subdomain>.workers.dev/api/v1
       CF_ACCESS_CLIENT_ID: ${{ secrets.RTRAX_CLIENT_ID }}
       CF_ACCESS_CLIENT_SECRET: ${{ secrets.RTRAX_CLIENT_SECRET }}
     steps:
@@ -278,7 +278,7 @@ jobs:
     environment: production # manual approval, configured in the repository settings
     runs-on: ubuntu-latest
     env:
-      RTRAX: https://r-trax.example.org/api/v1
+      RTRAX: https://r-trax.<subdomain>.workers.dev/api/v1
       CF_ACCESS_CLIENT_ID: ${{ secrets.RTRAX_CLIENT_ID }}
       CF_ACCESS_CLIENT_SECRET: ${{ secrets.RTRAX_CLIENT_SECRET }}
     steps:
@@ -303,7 +303,7 @@ jobs:
     environment: production
     runs-on: ubuntu-latest
     env:
-      RTRAX: https://r-trax.example.org/api/v1
+      RTRAX: https://r-trax.<subdomain>.workers.dev/api/v1
       CF_ACCESS_CLIENT_ID: ${{ secrets.RTRAX_CLIENT_ID }}
       CF_ACCESS_CLIENT_SECRET: ${{ secrets.RTRAX_CLIENT_SECRET }}
       VERSION: ${{ inputs.version }}

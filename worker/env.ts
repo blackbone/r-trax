@@ -181,7 +181,10 @@ export function loadConfig(env: Env): Config {
 	}
 	const cfg: Config = {
 		adminHostname: parsed.ADMIN_HOSTNAME.toLowerCase(),
-		accessTeamDomain: parsed.ACCESS_TEAM_DOMAIN.replace(/\/$/, ""),
+		// "team.cloudflareaccess.com" and "https://team.cloudflareaccess.com/" both mean the issuer origin.
+		accessTeamDomain: parsed.ACCESS_TEAM_DOMAIN.trim()
+			.replace(/\/$/, "")
+			.replace(/^(?!https:\/\/)(?=.)/, "https://"),
 		accessAud: parsed.ACCESS_AUD,
 		accountId: parsed.CF_ACCOUNT_ID,
 		workerName: parsed.WORKER_NAME,

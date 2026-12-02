@@ -24,7 +24,7 @@ You need:
 The examples use this preamble, track id `website`, and public hostname `cdn.example.org`:
 
 ```sh
-export RTRAX=https://r-trax.example.org/api/v1
+export RTRAX=https://r-trax.<subdomain>.workers.dev/api/v1
 export CF_ACCESS_CLIENT_ID=…  CF_ACCESS_CLIENT_SECRET=…          # Access service token
 rtrax() { curl -fsS -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
                -H 'Content-Type: application/json' "$@"; }

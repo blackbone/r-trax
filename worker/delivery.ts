@@ -63,7 +63,10 @@ export async function liveRoutes(
 	host: string,
 	fresh = false,
 ): Promise<LiveRoute[]> {
-	const ttl = routeCacheSeconds(env.ROUTE_CACHE_SECONDS) * 1000;
+	const ttl =
+		routeCacheSeconds(
+			(env as unknown as Record<string, unknown>).ROUTE_CACHE_SECONDS,
+		) * 1000;
 	const hit = routeCache.get(host);
 	if (hit && !fresh && Date.now() - hit.at < ttl) return hit.routes;
 	let rows: { id: string; live_config: string }[];

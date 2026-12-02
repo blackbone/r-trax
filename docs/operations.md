@@ -8,11 +8,11 @@ Status of this page: the r-trax parts describe behaviour read from the code and 
 
 | Place                               | Holds                                                                                                                                                                                               | Source of truth for                                  |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| R2 bucket (`R2_WEB`, ...)           | Version files under `<prefix>/<version>/...` and the pointer object `<prefix>/<pointerFile>`                                                                                                        | Which version is served (the pointer), and the files |
+| R2 bucket (`R2`, ...)               | Version files under `<prefix>/<version>/...` and the pointer object `<prefix>/<pointerFile>`                                                                                                        | Which version is served (the pointer), and the files |
 | D1 database `r-trax`                | Users and permissions, tracks (desired and applied configuration), versions and registered files, operations and leases, idempotency keys, history, registry of Cloudflare objects, inventory cache | Everything r-trax knows about the above              |
 | Cloudflare zone                     | Workers Routes (Worker mode), Snippets and Snippet rules (Snippet mode), DNS records                                                                                                                | What is publicly routed                              |
-| `wrangler.jsonc` in your repository | Bindings, vars, `BUCKETS` map, limits                                                                                                                                                               | Worker configuration                                 |
-| Worker secrets                      | `CF_API_TOKEN`, `R2_SIGNER_<PROFILE>_ACCESS_KEY_ID`, `R2_SIGNER_<PROFILE>_SECRET_ACCESS_KEY`                                                                                                        | Credentials; cannot be read back                     |
+| `wrangler.jsonc` in your repository | Bindings, vars, `BUCKETS` map                                                                                                                                                                       | Worker configuration                                 |
+| Worker secrets                      | `R2_SIGNER_<PROFILE>_ACCESS_KEY_ID`, `R2_SIGNER_<PROFILE>_SECRET_ACCESS_KEY`, optional `CF_API_TOKEN`                                                                                               | Credentials; cannot be read back                     |
 | Cloudflare Access                   | The application protecting the admin hostname, its policies and service tokens                                                                                                                      | Who may log in                                       |
 
 The pointer in R2 is the single source of truth for the served version. D1 keeps an observation of it (`pointer_value`, `pointer_etag`, `pointer_revision`) and refreshes it when a track is read (`GET /api/v1/tracks/{t}/current`) or activated. A pointer changed outside r-trax is recorded as an `external` change in the history and logged as `pointer.external_change`.
@@ -65,8 +65,8 @@ Two cases.
    npx wrangler d1 execute r-trax --remote --file=./r-trax-backup.sql
    ```
 
-   A new database has a new id: put it into `d1_databases[0].database_id` in `wrangler.jsonc`. If you restore into a fresh database that has no schema yet, the dump contains the schema; do not also run `migrations apply` before the import.
-2. Deploy: `npm run deploy`. Deploying also applies nothing to D1; run `npm run db:migrate:remote` if the database is behind the code.
+   `wrangler.jsonc` finds the database by its name `r-trax`; if it has a `database_id` from an earlier deploy, replace it with the new database's id. If you restore into a fresh database that has no schema yet, the dump contains the schema; do not also run `migrations apply` before the import.
+2. Deploy: `npm run deploy`. It applies any migrations the database is missing, then deploys.
 3. Reconcile (next section).
 
 **Why a restored D1 can be behind reality.** Anything done after the backup exists in R2 or Cloudflare but not in D1: versions uploaded, pointer switches, tracks created or changed, route changes. The pointer and the files are intact, so served content does not change by itself.
@@ -99,13 +99,13 @@ Idempotency keys expire after 24 hours; a restore does not replay anything.
 
 ## What `wrangler deploy` does to routes created through the API
 
-The Worker's own `wrangler.jsonc` declares one route, the admin hostname as a Custom Domain. Workers Routes for public hostnames in Worker mode are created by r-trax through the Cloudflare API and are not in `wrangler.jsonc`.
+The Worker's own `wrangler.jsonc` declares no routes (the admin runs on workers.dev). Workers Routes for public hostnames in Worker mode are created by r-trax through the Cloudflare API and are not in `wrangler.jsonc`.
 
-From reading the Wrangler 4.170.0 source (the finding recorded in the repository history when the Worker-mode apply was written): `wrangler deploy` splits the `routes` list into Custom Domains and plain routes, and it only calls the endpoint that replaces all of the script's routes (`PUT /workers/scripts/<name>/routes`) when the list contains at least one plain route. With a configuration whose only entry is `custom_domain: true`, deploy does not touch API-created Workers Routes.
+From reading the Wrangler 4.170.0 source (the finding recorded in the repository history when the Worker-mode apply was written): `wrangler deploy` splits the `routes` list into Custom Domains and plain routes, and it only calls the endpoint that replaces all of the script's routes (`PUT /workers/scripts/<name>/routes`) when the list contains at least one plain route. With no `routes` at all, deploy does not touch API-created Workers Routes.
 
 Consequences for you:
 
-- Keep `routes` in `wrangler.jsonc` to the single `custom_domain` entry. If you add a plain route pattern there, a deploy replaces the script's routes and removes the ones r-trax created. Recovery: `Check route` on each Worker-mode track recreates them.
+- Do not add `routes` to `wrangler.jsonc`. If you add a plain route pattern there, a deploy replaces the script's routes and removes the ones r-trax created. Recovery: `Check route` on each Worker-mode track recreates them.
 - If a deploy ever does remove routes, the symptom is public 404s on Worker-mode hostnames and `Check route` showing the route missing.
 
 > **Not verified against live Cloudflare.** This is a reading of the Wrangler source, not an observed deploy. Check it on your own account before relying on it: create a Worker-mode track, run `npm run deploy`, then list the zone's routes in the dashboard (Workers Routes) and confirm the track's route is still there.
@@ -115,7 +115,6 @@ Consequences for you:
 ```sh
 git pull
 npm ci
-npm run db:migrate:remote
 npm run deploy
 ```
 

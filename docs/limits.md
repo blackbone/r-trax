@@ -11,7 +11,9 @@ This page lists the limits r-trax enforces itself, the Cloudflare limits and pri
 
 ## r-trax limits
 
-### Settings (vars in `wrangler.jsonc`)
+### r-trax settings
+
+These vars are not in the shipped `wrangler.jsonc`; the defaults below apply (`worker/env.ts`). To change one, add it to `vars` and deploy.
 
 | Variable                  | Default             | Allowed range                                    | Meaning                                                                                                                                                               |
 | ------------------------- | ------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -126,7 +128,6 @@ On all plans: execution time 5 ms, memory 2 MB, package size 32 KB. DNS records 
 |                           | Value                                                                                                     | Source                                                                                                                |
 | ------------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | Workers Routes per zone   | 1,000 (Free and Paid)                                                                                     | [Workers limits](https://developers.cloudflare.com/workers/platform/limits/)                                          |
-| Custom Domains per zone   | 100                                                                                                       | same                                                                                                                  |
 | Cloudflare API rate limit | 1,200 requests per 5 minutes per token; 200 per second per IP; 429 after exceeding, blocked for 5 minutes | [API limits](https://developers.cloudflare.com/fundamentals/api/reference/limits/)                                    |
 | Access applications       | 500; 50 service tokens                                                                                    | [Access limits](https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/) |
 | Zones list page size      | 5 to 50                                                                                                   | [Zones API](https://developers.cloudflare.com/api/resources/zones/methods/list/)                                      |
@@ -176,7 +177,7 @@ All numbers are estimates from the figures above.
 
 ## Raising limits on Workers Paid
 
-The defaults are chosen to fit Workers Free (10 ms CPU, 50 subrequests, 50 D1 queries per invocation). On Workers Paid you can raise them in `wrangler.jsonc`:
+The defaults are chosen to fit Workers Free (10 ms CPU, 50 subrequests, 50 D1 queries per invocation). On Workers Paid you can raise them by adding them to `vars` in `wrangler.jsonc`:
 
 - `STEP_BUDGET` and `UPLOAD_URLS_PER_REQUEST` together (the effective URLs per request is capped at `STEP_BUDGET + 15`), for fewer round trips on large uploads.
 - `VERIFY_PAGES_PER_STEP`, so finalize and import read more than 1000 keys per call.

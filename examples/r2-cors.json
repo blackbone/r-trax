@@ -2,7 +2,7 @@
 	"rules": [
 		{
 			"allowed": {
-				"origins": ["https://admin.example.org"],
+				"origins": ["https://r-trax.<subdomain>.workers.dev"],
 				"methods": ["PUT"],
 				"headers": [
 					"content-type",

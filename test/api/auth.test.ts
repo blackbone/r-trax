@@ -2,6 +2,7 @@ import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { devIdentity } from "../../worker/auth";
 import { IS_DEV } from "../../worker/env";
+import worker from "../../worker/index";
 import { foreignKey, mintJwt, serveJwks } from "../helpers/access";
 import { call, SERVICE } from "../helpers/api";
 
@@ -229,4 +230,72 @@ describe("admin shell", () => {
 		expect(post.status).toBe(405);
 		await post.text();
 	});
+});
+
+describe("admin on workers.dev and missing configuration", () => {
+	const WD = "r-trax.acct.workers.dev";
+	const ctx = {
+		waitUntil: () => {},
+		passThroughOnException: () => {},
+		props: {},
+	} as unknown as ExecutionContext;
+	const fetchWith = (vars: Partial<Env>, path: string, token?: string) =>
+		worker.fetch(
+			new Request(`https://${WD}${path}`, {
+				headers: token ? { "Cf-Access-Jwt-Assertion": token } : {},
+			}),
+			{ ...env, ...vars } as Env,
+			ctx,
+		);
+
+	it("serves the admin on the workers.dev hostname only with a verified Access JWT", async () => {
+		const vars = { ADMIN_HOSTNAME: WD };
+		const anon = await fetchWith(vars, "/");
+		expect(anon.status).toBe(401);
+		await anon.text();
+		const api = await fetchWith(vars, "/api/v1/me");
+		await expectError(api, 401, "unauthenticated");
+		const token = await mintJwt(SERVICE);
+		const shell = await fetchWith(vars, "/", token);
+		expect(shell.status).toBe(200);
+		expect(await shell.text()).toContain("<title>r-trax</title>");
+		const me = await fetchWith(vars, "/api/v1/me", token);
+		expect(me.status).toBe(200);
+		await me.text();
+	});
+
+	it("accepts a team domain written without https://", async () => {
+		const vars = { ADMIN_HOSTNAME: WD, ACCESS_TEAM_DOMAIN: "team.test/" };
+		const res = await fetchWith(vars, "/api/v1/me", await mintJwt(SERVICE));
+		expect(res.status).toBe(200);
+		await res.text();
+	});
+
+	it("without ADMIN_HOSTNAME answers a setup error on workers.dev and opens nothing", async () => {
+		const token = await mintJwt(SERVICE);
+		for (const path of ["/", "/api/v1/me", "/api/v1/health"]) {
+			const res = await fetchWith({ ADMIN_HOSTNAME: "" }, path, token);
+			expect(res.status).toBe(503);
+			const body = await res.text();
+			expect(body).toContain("ADMIN_HOSTNAME");
+			expect(body).not.toContain("<title>");
+		}
+	});
+
+	it.each([
+		["ACCESS_TEAM_DOMAIN", { ACCESS_TEAM_DOMAIN: "" }],
+		["ACCESS_AUD", { ACCESS_AUD: "" }],
+	])(
+		"with %s empty refuses the admin shell and the API even with a valid JWT",
+		async (name, missing) => {
+			const vars = { ADMIN_HOSTNAME: WD, ...missing };
+			const token = await mintJwt(SERVICE);
+			const shell = await fetchWith(vars, "/", token);
+			expect(shell.status).toBe(503);
+			expect(await shell.text()).toContain(name);
+			const api = await fetchWith(vars, "/api/v1/me", token);
+			const body = await expectError(api, 503, "setup_incomplete");
+			expect(body.details).toEqual({ missing: [name] });
+		},
+	);
 });

@@ -11,8 +11,11 @@ const assetsStub = () =>
 export default defineConfig({
 	plugins: [
 		cloudflareTest(async () => ({
-			wrangler: { configPath: "./wrangler.jsonc" },
+			// Not read from wrangler.jsonc: the tests bring their own buckets and variables.
+			main: "./worker/index.ts",
 			miniflare: {
+				compatibilityDate: "2026-11-30",
+				d1Databases: ["DB"],
 				r2Buckets: ["R2_WEB", "R2_CONFIG", "R2_WEB_ALIAS"],
 				serviceBindings: {
 					ASSETS: assetsStub,

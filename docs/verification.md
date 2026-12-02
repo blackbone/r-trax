@@ -4,7 +4,7 @@ This page says what has been checked for r-trax v1 and how: what was observed on
 
 ## Status
 
-- The local suite passes: 53 test files, 733 tests (`npm test`). It runs the Worker in the workerd runtime with local D1 and R2 and fakes for the Cloudflare API, Cloudflare Access and the R2 S3 endpoint.
+- The local suite passes: 53 test files, 738 tests (`npm test`). It runs the Worker in the workerd runtime with local D1 and R2 and fakes for the Cloudflare API, Cloudflare Access and the R2 S3 endpoint.
 - Presigned single PUT and multipart upload were checked once, on 2026-12-02, against a real R2 bucket by a script, not through a deployed r-trax.
 - Snippets, Workers Routes automation and Cloudflare Access were never run against live Cloudflare. They were implemented from Cloudflare's documentation and tested against mocks only.
 - No complete install on a fresh account (acceptance scenario 24, the Quickstart) has been run. There is no live end-to-end evidence for r-trax as a whole.
@@ -131,7 +131,7 @@ Tick each item and record the date, the r-trax commit and the account plan (see 
 
 1. A user not in the Access policy cannot reach the admin hostname.
 2. A service token with a Service Auth policy can call the API; one without cannot.
-3. `workers.dev` and preview URLs are disabled; the API on another hostname is not reachable.
+3. Preview URLs are disabled; the API on a hostname other than `ADMIN_HOSTNAME` is not reachable; with `ACCESS_AUD` emptied, the admin page and API answer `503` instead of opening.
 4. A session that expired makes a UI action return to login and back to the same screen.
 5. A reader-only user and an upload-only user see only what their permissions allow.
 

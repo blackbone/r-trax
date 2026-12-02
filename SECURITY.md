@@ -26,7 +26,7 @@ Out of scope:
 
 - vulnerabilities in Cloudflare services themselves (report them to Cloudflare);
 - vulnerabilities in third-party dependencies with no effect on r-trax (report them upstream; tell us if r-trax is affected);
-- a deployment that does not follow the documentation, for example Access attached to the whole Worker, a Bypass policy on the admin hostname, `workers_dev` or preview URLs turned on, or a bucket with a public origin that holds files you wanted private;
+- a deployment that does not follow the documentation, for example Access attached to the whole Worker, a Bypass policy on the admin hostname, preview URLs turned on, or a bucket with a public origin that holds files you wanted private;
 - anything that needs write access to your R2 bucket, D1 database, Cloudflare account or Access configuration;
 - the known gaps and unverified areas listed in [docs/verification.md](docs/verification.md), unless you show a security impact.
 

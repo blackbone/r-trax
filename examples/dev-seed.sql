@@ -1,14 +1,14 @@
 -- Local development data: `npm run db:migrate:local && npm run db:seed:local && npm run dev`.
 -- One Worker-mode track "website" whose route on cdn.localhost is live (applied revision 1), stored
--- under the prefix website/ of binding R2_WEB; two ready versions (the files of examples/sample/v1 and
+-- under the prefix website/ of binding R2; two ready versions (the files of examples/sample/v1 and
 -- v2), one version still uploading, one non-admin user and a few history rows. bucket_identity must
 -- equal the identity the Worker computes from wrangler.jsonc ("<CF_ACCOUNT_ID>/default/<bucket>"); if
 -- you override CF_ACCOUNT_ID or BUCKETS in .dev.vars, change it here too, or the API answers 409
 -- bucket_mismatch.
 -- D1 rows only: no pointer is written, so nothing is live until a version is activated. To serve the
 -- two seeded versions, put their objects into local R2 first:
---   npx wrangler r2 object put example-web/website/20261101-090000-a1b2/index.html --local --file examples/sample/v1/index.html --content-type text/html
---   npx wrangler r2 object put example-web/website/20261115-090000-c3d4/index.html --local --file examples/sample/v2/index.html --content-type text/html
+--   npx wrangler r2 object put r-trax-files/website/20261101-090000-a1b2/index.html --local --file examples/sample/v1/index.html --content-type text/html
+--   npx wrangler r2 object put r-trax-files/website/20261115-090000-c3d4/index.html --local --file examples/sample/v2/index.html --content-type text/html
 -- then activate one in the UI and open http://cdn.localhost:5173/.
 -- Re-running is harmless: existing rows are kept.
 INSERT OR IGNORE INTO tracks (
@@ -16,11 +16,11 @@ INSERT OR IGNORE INTO tracks (
   config, applied_revision, live_config, live_zone_id, live_hostname, live_mount, live_suffix, live_mode,
   route_status, created_by_type, created_by_id, created_at, updated_at)
 VALUES (
-  'website', 'website0', 'Website', 'R2_WEB', '00000000000000000000000000000000/default/example-web', 'website/', 'current',
+  'website', 'website0', 'Website', 'R2', '/default/r-trax-files', 'website/', 'current',
   '00000000000000000000000000000000', 'cdn.localhost', '/', '', 'worker',
-  '{"storage":{"binding":"R2_WEB","prefix":"website/","pointerFile":"current"},"route":{"zoneId":"00000000000000000000000000000000","hostname":"cdn.localhost","mount":"/","suffix":"","stripSuffix":true},"delivery":{"mode":"worker","pointerTtlSeconds":60,"indexFile":"index.html","pinnedPaths":"tagged"},"enabled":true}',
+  '{"storage":{"binding":"R2","prefix":"website/","pointerFile":"current"},"route":{"zoneId":"00000000000000000000000000000000","hostname":"cdn.localhost","mount":"/","suffix":"","stripSuffix":true},"delivery":{"mode":"worker","pointerTtlSeconds":60,"indexFile":"index.html","pinnedPaths":"tagged"},"enabled":true}',
   1,
-  '{"storage":{"binding":"R2_WEB","prefix":"website/","pointerFile":"current"},"route":{"zoneId":"00000000000000000000000000000000","hostname":"cdn.localhost","mount":"/","suffix":"","stripSuffix":true},"delivery":{"mode":"worker","pointerTtlSeconds":60,"indexFile":"index.html","pinnedPaths":"tagged"},"enabled":true}',
+  '{"storage":{"binding":"R2","prefix":"website/","pointerFile":"current"},"route":{"zoneId":"00000000000000000000000000000000","hostname":"cdn.localhost","mount":"/","suffix":"","stripSuffix":true},"delivery":{"mode":"worker","pointerTtlSeconds":60,"indexFile":"index.html","pinnedPaths":"tagged"},"enabled":true}',
   '00000000000000000000000000000000', 'cdn.localhost', '/', '', 'worker',
   'accepted', 'system', 'dev-seed', 1793520000000, 1793520000000);
 

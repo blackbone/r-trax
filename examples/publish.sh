@@ -6,14 +6,14 @@
 #                                          (rollback is the same call with an older version)
 #
 # Environment:
-#   RTRAX                    API base, e.g. https://r-trax.example.org/api/v1
+#   RTRAX                    API base, e.g. https://r-trax.<subdomain>.workers.dev/api/v1
 #   CF_ACCESS_CLIENT_ID      Cloudflare Access service token (omit both against `npm run dev`)
 #   CF_ACCESS_CLIENT_SECRET
 # Needs curl (7.76 or later), jq and file. The service token is the only credential: file bytes go
 # straight to R2 through short-lived presigned URLs.
 set -eu
 
-: "${RTRAX:?set RTRAX to the API base URL, e.g. https://r-trax.example.org/api/v1}"
+: "${RTRAX:?set RTRAX to the API base URL, e.g. https://r-trax.<subdomain>.workers.dev/api/v1}"
 
 die() {
 	printf '%s\n' "$*" >&2

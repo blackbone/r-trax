@@ -1,7 +1,8 @@
 import { api } from "./api/app";
-import { devIdentity, verifyAccessJwt } from "./auth";
+import { assertAccessConfigured, devIdentity, verifyAccessJwt } from "./auth";
 import { handlePublic } from "./delivery";
 import { IS_DEV, LOCAL_HOSTS, loadConfig } from "./env";
+import { ApiError } from "./errors";
 
 function isAdminHost(host: string, env: Env): boolean {
 	const admin = env.ADMIN_HOSTNAME.toLowerCase();
@@ -31,8 +32,12 @@ async function handleAdmin(
 		return text(405, "Method Not Allowed", { Allow: "GET, HEAD" });
 	if (!devIdentity(request)) {
 		try {
-			await verifyAccessJwt(request, loadConfig(env));
-		} catch {
+			const cfg = loadConfig(env);
+			assertAccessConfigured(cfg);
+			await verifyAccessJwt(request, cfg);
+		} catch (e) {
+			if (e instanceof ApiError && e.code === "setup_incomplete")
+				return text(503, `r-trax setup incomplete. ${e.message}`);
 			return text(401, "Unauthorized");
 		}
 	}
@@ -52,8 +57,13 @@ async function handleAdmin(
 export default {
 	async fetch(request, env, ctx): Promise<Response> {
 		const host = new URL(request.url).hostname.toLowerCase();
-		return isAdminHost(host, env)
-			? handleAdmin(request, env, ctx)
-			: handlePublic(request, env);
+		if (isAdminHost(host, env)) return handleAdmin(request, env, ctx);
+		// A fresh deploy only has its workers.dev hostname, which never carries a track route.
+		if (env.ADMIN_HOSTNAME === "" && host.endsWith(".workers.dev"))
+			return text(
+				503,
+				`r-trax setup incomplete. Set ADMIN_HOSTNAME to ${host} in wrangler.jsonc, protect it with Cloudflare Access (ACCESS_TEAM_DOMAIN, ACCESS_AUD) and deploy again.`,
+			);
+		return handlePublic(request, env);
 	},
 } satisfies ExportedHandler<Env>;

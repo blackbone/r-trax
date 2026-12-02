@@ -67,12 +67,12 @@ Besides the configuration, D1 keeps for each track the last observed pointer val
 
 The four tracks below show the range. Hostnames are placeholders under `example.org`.
 
-| Track           | Binding and prefix        | Pointer                  | Stable URL                                   | Object while that version is active           |
-| --------------- | ------------------------- | ------------------------ | -------------------------------------------- | --------------------------------------------- |
-| Website stable  | `R2_WEB`, `site/prod/`    | `release` holds `122`    | `https://www.example.org/`                   | `site/prod/122/index.html`                    |
-| Website preview | `R2_WEB`, `site/preview/` | `release` holds `123`    | `https://preview.example.org/`               | `site/preview/123/index.html`                 |
-| Settings        | `R2_CONFIG`, `site/prod/` | `current.txt` holds `v7` | `https://cdn.example.org/config/shop.json`   | `site/prod/v7/shop.json`                      |
-| Bundles         | `R2_WEB`, `mobile/`       | `active` holds `b14`     | `https://cdn.example.org/files/ui.pack.live` | `mobile/b14/ui.pack` (suffix `.live` removed) |
+| Track           | Binding and prefix       | Pointer                  | Stable URL                                   | Object while that version is active           |
+| --------------- | ------------------------ | ------------------------ | -------------------------------------------- | --------------------------------------------- |
+| Website stable  | `R2`, `site/prod/`       | `release` holds `122`    | `https://www.example.org/`                   | `site/prod/122/index.html`                    |
+| Website preview | `R2`, `site/preview/`    | `release` holds `123`    | `https://preview.example.org/`               | `site/preview/123/index.html`                 |
+| Settings        | `R2_EXTRA`, `site/prod/` | `current.txt` holds `v7` | `https://cdn.example.org/config/shop.json`   | `site/prod/v7/shop.json`                      |
+| Bundles         | `R2`, `mobile/`          | `active` holds `b14`     | `https://cdn.example.org/files/ui.pack.live` | `mobile/b14/ui.pack` (suffix `.live` removed) |
 
 How they are configured:
 
@@ -96,7 +96,7 @@ site/prod/
 
 The stable URL `https://www.example.org/assets/app.js` serves `site/prod/122/assets/app.js`. The URL `https://www.example.org/~v/121/assets/app.js` serves `site/prod/121/assets/app.js` whatever the pointer says.
 
-The same prefix `site/prod/` appears in two buckets (`R2_WEB` and `R2_CONFIG`). That is allowed; see [Conflicts](#conflicts).
+The same prefix `site/prod/` appears in two buckets (`R2` and `R2_EXTRA`). That is allowed; see [Conflicts](#conflicts).
 
 ## The pointer is the source of truth
 

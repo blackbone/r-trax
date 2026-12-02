@@ -1,25 +1,21 @@
 /**
- * r-trax Worker configuration. All values below are examples: replace every example.org name,
- * the zero ids and the bucket names with your own before deploying.
- * https://developers.cloudflare.com/workers/wrangler/configuration/
+ * r-trax Worker configuration: everything a deploy needs and nothing more.
+ * The Deploy to Cloudflare button creates the D1 database and the R2 bucket and asks for every
+ * value in "vars" and for the secrets listed in .dev.vars.example. Settings not listed here have
+ * defaults in worker/env.ts. https://developers.cloudflare.com/workers/wrangler/configuration/
  */
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "r-trax",
 	"main": "worker/index.ts",
 	"compatibility_date": "2026-11-30",
-
-	// Admin UI + API live on exactly one hostname, attached as a Custom Domain.
-	// Public delivery hostnames are NOT listed here: their Workers Routes are created by r-trax
-	// through the API (or by the operator in the dashboard).
-	"routes": [{ "pattern": "r-trax.example.org", "custom_domain": true }],
-	"workers_dev": false,
+	// The admin UI runs on https://<name>.<account subdomain>.workers.dev (set ADMIN_HOSTNAME to it).
+	"workers_dev": true,
 	"preview_urls": false,
 
 	"assets": {
 		"binding": "ASSETS",
-		// No "not_found_handling": the SPA uses hash routing, so no SPA fallback can answer public hostnames.
-		// The Worker sees every request; it dispatches by hostname (worker/index.ts).
+		// The Worker sees every request and dispatches by hostname (worker/index.ts).
 		"run_worker_first": ["/*"]
 	},
 	"observability": { "enabled": true },
@@ -28,54 +24,23 @@
 		{
 			"binding": "DB",
 			"database_name": "r-trax",
-			"database_id": "00000000-0000-0000-0000-000000000000",
 			"migrations_dir": "migrations"
 		}
 	],
-	"r2_buckets": [
-		{ "binding": "R2_WEB", "bucket_name": "example-web" },
-		{ "binding": "R2_CONFIG", "bucket_name": "example-config" }
-		// jurisdictional bucket: add "jurisdiction": "eu" here AND in BUCKETS below
-	],
+	"r2_buckets": [{ "binding": "R2", "bucket_name": "r-trax-files" }],
 
 	"vars": {
-		"ADMIN_HOSTNAME": "r-trax.example.org",
-		"ACCESS_TEAM_DOMAIN": "https://example.cloudflareaccess.com",
-		"ACCESS_AUD": "0000000000000000000000000000000000000000000000000000000000000000",
-		"CF_ACCOUNT_ID": "00000000000000000000000000000000",
+		// Hostname of the admin UI and API, e.g. r-trax.<subdomain>.workers.dev. Empty: no admin.
+		"ADMIN_HOSTNAME": "",
+		// https://<team>.cloudflareaccess.com. Empty: admin and API refuse every request.
+		"ACCESS_TEAM_DOMAIN": "",
+		// AUD tag of the Access application protecting ADMIN_HOSTNAME.
+		"ACCESS_AUD": "",
+		// Cloudflare account id: R2 S3 endpoint for presigned uploads.
+		"CF_ACCOUNT_ID": "",
 		// Must equal "name"; the Worker cannot learn it at runtime.
 		"WORKER_NAME": "r-trax",
-		"BUCKETS": {
-			"R2_WEB": {
-				"bucket": "example-web",
-				"signer": "DEFAULT",
-				"publicOrigin": "https://web-origin.example.org"
-			},
-			"R2_CONFIG": {
-				"bucket": "example-config",
-				"signer": "DEFAULT",
-				"publicOrigin": "https://config-origin.example.org"
-			}
-		},
-		// 512 MiB: larger files use multipart.
-		"UPLOAD_SINGLE_MAX_BYTES": 536870912,
-		// 64 MiB equal parts.
-		"UPLOAD_PART_BYTES": 67108864,
-		"UPLOAD_URL_TTL_SECONDS": 900,
-		"UPLOAD_URLS_PER_REQUEST": 25,
-		// Work units one request may spend (architecture §5.9); raise on Workers Paid.
-		"STEP_BUDGET": 28,
-		// R2 list pages (1000 keys) per finalize/import step; raise on Workers Paid.
-		"VERIFY_PAGES_PER_STEP": 1,
-		// Worker-mode route-table copy per isolate in seconds; 0 = D1 read per public request; clamped 0..300.
-		"ROUTE_CACHE_SECONDS": 60
-	},
-
-	"secrets": {
-		"required": [
-			"CF_API_TOKEN",
-			"R2_SIGNER_DEFAULT_ACCESS_KEY_ID",
-			"R2_SIGNER_DEFAULT_SECRET_ACCESS_KEY"
-		]
+		// R2 binding -> bucket name ("bucket" must equal r2_buckets[0].bucket_name).
+		"BUCKETS": { "R2": { "bucket": "r-trax-files", "signer": "DEFAULT" } }
 	}
 }

@@ -30,15 +30,15 @@ For every admin request the Worker itself verifies the Access token; it does not
 
 Dashboard: Zero Trust, Access controls, Applications, Add an application, Self-hosted. Menu names change between dashboard versions; the settings below are what matters.
 
-1. **Application domain:** `r-trax.example.org` (your `ADMIN_HOSTNAME`), no path.
+1. **Application domain:** `r-trax.<subdomain>.workers.dev` (your `ADMIN_HOSTNAME`), no path.
 2. **Policy 1, action Allow:** include only the email addresses of the people who may open the admin page. Start with your own address alone.
 3. **Policy 2, action Service Auth** (only if you use CI): include the service token (see below). A Service Auth policy must have the action Service Auth; an Allow policy does not accept a service token.
 4. Save, then open the application's settings and copy the **Audience tag (AUD)**. The AUD does not change unless you delete and recreate the application; if you recreate it, update `ACCESS_AUD` and deploy again.
-5. Your **team domain** is `https://<team>.cloudflareaccess.com`. Write it with `https://` and without a trailing slash.
+5. Your **team domain** is `https://<team>.cloudflareaccess.com`.
 6. Put both values into `wrangler.jsonc`:
 
 ```jsonc
-"ACCESS_TEAM_DOMAIN": "https://example.cloudflareaccess.com",
+"ACCESS_TEAM_DOMAIN": "https://<team>.cloudflareaccess.com",
 "ACCESS_AUD": "0000000000000000000000000000000000000000000000000000000000000000"
 ```
 
@@ -48,11 +48,11 @@ Do not:
 - Add a Bypass policy to the admin application. Bypass switches Access off for the matched requests.
 - Create an application on a wildcard or on a hostname that a track uses.
 
-`workers_dev` and `preview_urls` stay `false` in `wrangler.jsonc`, so the Worker has no address outside the hostnames you control.
+Until `ADMIN_HOSTNAME`, `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` are all set, the admin page and API refuse every request with a setup message (`503`); they never open without a verified Access token. `preview_urls` stays `false`.
 
 Two more facts to know:
 
-- The session length is set in Access (24 hours by default). Sign out with `https://r-trax.example.org/cdn-cgi/access/logout`; the UI shows a Sign out link.
+- The session length is set in Access (24 hours by default). Sign out with `https://r-trax.<subdomain>.workers.dev/cdn-cgi/access/logout`; the UI shows a Sign out link.
 - Cloudflare Access applies a limit on applications, domains per application and service tokens per account (as of 2026-12-02: 500 applications, 50 domains per application, 50 service tokens; source: <https://developers.cloudflare.com/cloudflare-one/account-limits/>).
 
 ## First administrator
@@ -62,7 +62,7 @@ While the users table is empty, the first person who passes Access becomes an ad
 - Only a person counts (a token with an email). A service token never creates the first administrator, but it works at once as a master administrator.
 - The insert is atomic. If two people log in at the same moment, exactly one becomes the administrator and the other gets `403 user_not_registered`.
 - The new record is written to the history as `user.upsert` by `system`, with `"bootstrap": true`.
-- There is no `OWNER_EMAIL` variable and no lookup of the account owner. Whoever Access lets in first wins. So keep the Allow policy at your own address until you have opened the page once, then add others.
+- There is no lookup of the account owner. Whoever Access lets in first wins. So keep the Allow policy at your own address until you have opened the page once, then add others.
 - A change that would leave r-trax without an administrator is refused (`409 last_admin`), so the table cannot become empty again through the UI or API.
 
 ## Users and permissions
@@ -90,7 +90,7 @@ Operations (long-running steps) can be viewed with `read` and continued with the
 The API:
 
 ```sh
-export RTRAX=https://r-trax.example.org/api/v1
+export RTRAX=https://r-trax.<subdomain>.workers.dev/api/v1
 rtrax() { curl -fsS -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
                -H 'Content-Type: application/json' "$@"; }
 
@@ -126,7 +126,7 @@ Use an Access service token for CI, scripts and tools: [publishing.md](./publish
 ```sh
 curl -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" \
      -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
-     https://r-trax.example.org/api/v1/me
+     https://r-trax.<subdomain>.workers.dev/api/v1/me
 ```
 
 In v1 every service token is one master administrator:

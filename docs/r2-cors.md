@@ -6,7 +6,7 @@ This page gives the exact CORS rule a bucket needs so that the admin UI can uplo
 
 ## Why it is needed
 
-The admin page runs on `https://r-trax.example.org`. For each file the Worker issues a presigned URL on the bucket's S3 endpoint (`https://<account id>.r2.cloudflarestorage.com`, or `<account id>.eu.r2.cloudflarestorage.com` for a jurisdiction), and the browser sends the bytes there with `PUT`. That is a cross-origin request. Without a CORS rule R2 refuses the preflight (live probe: 403 "CORS not configured for this bucket"), and a PUT that does go through carries no `Access-Control-Allow-Origin`, so the browser blocks it. The upload then ends without an HTTP status and the UI shows the required rule.
+The admin page runs on `https://r-trax.<subdomain>.workers.dev`. For each file the Worker issues a presigned URL on the bucket's S3 endpoint (`https://<account id>.r2.cloudflarestorage.com`, or `<account id>.eu.r2.cloudflarestorage.com` for a jurisdiction), and the browser sends the bytes there with `PUT`. That is a cross-origin request. Without a CORS rule R2 refuses the preflight (live probe: 403 "CORS not configured for this bucket"), and a PUT that does go through carries no `Access-Control-Allow-Origin`, so the browser blocks it. The upload then ends without an HTTP status and the UI shows the required rule.
 
 Presigned URLs cannot be used with R2 custom domains, so the rule belongs on the bucket and applies to the S3 endpoint. Public reads of tracks (Worker mode or Snippet mode) are unrelated to this rule.
 
@@ -14,7 +14,7 @@ Presigned URLs cannot be used with R2 custom domains, so the rule belongs on the
 
 | Setting         | Value                                                                                                           | Why                                                                                                                                                                                                                             |
 | --------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Allowed origin  | `https://r-trax.example.org`                                                                                    | The admin origin exactly: scheme and host, no path, no trailing slash. Add one entry per origin that serves the admin UI.                                                                                                       |
+| Allowed origin  | `https://r-trax.<subdomain>.workers.dev`                                                                        | The admin origin exactly: scheme and host, no path, no trailing slash. Add one entry per origin that serves the admin UI.                                                                                                       |
 | Allowed method  | `PUT`                                                                                                           | Single uploads and multipart parts are both `PUT`.                                                                                                                                                                              |
 | Allowed headers | `content-type`, `if-none-match`, `cache-control`, `content-encoding`, `content-disposition`, `content-language` | Every header the browser sends must be listed. `content-type` and `if-none-match` are always sent; the other four are sent only when a file has that metadata. `Content-Length` is set by the browser itself and is not listed. |
 | Exposed headers | none                                                                                                            | The browser never reads the response headers; part ETags are read by the server from R2.                                                                                                                                        |
@@ -29,7 +29,7 @@ Dashboard: R2, the bucket, Settings, CORS policy, add a policy in JSON. Menu nam
 ```json
 [
 	{
-		"AllowedOrigins": ["https://r-trax.example.org"],
+		"AllowedOrigins": ["https://r-trax.<subdomain>.workers.dev"],
 		"AllowedMethods": ["PUT"],
 		"AllowedHeaders": [
 			"content-type",
@@ -55,7 +55,7 @@ The file has a different shape from the dashboard format. Save as `r2-cors.json`
 	"rules": [
 		{
 			"allowed": {
-				"origins": ["https://r-trax.example.org"],
+				"origins": ["https://r-trax.<subdomain>.workers.dev"],
 				"methods": ["PUT"],
 				"headers": [
 					"content-type",
@@ -75,9 +75,9 @@ The file has a different shape from the dashboard format. Save as `r2-cors.json`
 Apply, read back and remove:
 
 ```sh
-npx wrangler r2 bucket cors set example-web --file r2-cors.json
-npx wrangler r2 bucket cors list example-web
-npx wrangler r2 bucket cors delete example-web
+npx wrangler r2 bucket cors set r-trax-files --file r2-cors.json
+npx wrangler r2 bucket cors list r-trax-files
+npx wrangler r2 bucket cors delete r-trax-files
 ```
 
 For a bucket in a jurisdiction add `-J eu` (or `fedramp`, `us`) to each command. Add `-y` to `set` to skip the confirmation. Treat `set` as writing the whole CORS configuration of the bucket: put every rule you want to keep into the file.
