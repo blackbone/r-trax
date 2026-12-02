@@ -6,6 +6,8 @@ r-trax is a self-hosted Cloudflare service that publishes versioned static files
 
 It treats all static content the same way: websites, JSON configuration, bundles, documentation, arbitrary files. It never reads or rewrites file contents.
 
+**Using r-trax from a service, a CI job or an agent?** Start at [docs/integration.md](docs/integration.md). It lists the values and the token you need and the requests for reading versions and for publishing them.
+
 ## How it works
 
 - **Track.** One kind of content: a place in R2 (bucket binding, prefix, pointer file) tied to a public rule (hostname, mount path, optional suffix).
@@ -97,6 +99,7 @@ The same flow works from a script or CI with an Access service token: [docs/publ
 | [docs/access.md](docs/access.md)                     | Access application, first administrator, users and permissions, service tokens             |
 | [docs/cloudflare-token.md](docs/cloudflare-token.md) | API token, R2 signing credentials, every variable and secret                               |
 | [docs/r2-cors.md](docs/r2-cors.md)                   | CORS rule for browser uploads                                                              |
+| [docs/integration.md](docs/integration.md)           | Entry page for services, CI and agents: what you need, reading versions, pushing versions  |
 | [docs/publishing.md](docs/publishing.md)             | Reserve, upload, finalize, activate, roll back, abort, import                              |
 | [docs/ci.md](docs/ci.md)                             | Scripts and GitHub Actions                                                                 |
 | [docs/delivery.md](docs/delivery.md)                 | URL contract, Worker and Snippet modes, caching, changing a track                          |
