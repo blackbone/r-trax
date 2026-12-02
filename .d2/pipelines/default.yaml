@@ -1,0 +1,47 @@
+version: 1
+name: default
+steps:
+  - id: implement
+    prompt: |
+      Implement the task and its acceptance criteria with the smallest correct change.
+      Read README.md and docs/development.md first and follow their rules: module
+      boundaries (only storage.ts talks to R2, only signer.ts signs, only cloudflare.ts
+      calls the Cloudflare API, route handlers in worker/api/ validate and delegate),
+      Biome formatting, migrations in migrations/. Add or update Vitest tests in test/
+      for every behaviour you add or change. After changing an endpoint, schema or
+      description run `npm run openapi` and keep docs/openapi.json in the change.
+      After changing wrangler.jsonc bindings run `npm run cf-typegen`. Update the
+      matching docs/ pages and README.md in the same change.
+      Never deploy, never run wrangler against the remote account (no `--remote`,
+      no `wrangler deploy`), never read or print .dev.vars, never push.
+      Before finishing, read your own diff as a reviewer would and fix what you find.
+  - id: review
+    role: review
+    session: new
+    prompt: |
+      Review the change against the task's acceptance criteria, README.md and
+      docs/development.md: module boundaries, security of the admin API and Access
+      checks (docs/access.md, SECURITY.md), D1 migrations are additive and ordered,
+      tests cover the new or changed behaviour and were not weakened, skipped or
+      deleted, docs/openapi.json and docs/ pages match the code, no features
+      beyond the task, no secrets or account ids in the diff.
+checks:
+  - id: lint
+    run: npm ci --prefer-offline --no-audit --no-fund && npm run check
+    timeout: 10m
+  - id: build
+    run: npm ci --prefer-offline --no-audit --no-fund && npm run build
+    timeout: 15m
+  - id: test
+    run: npm ci --prefer-offline --no-audit --no-fund && npm test
+    timeout: 20m
+fix:
+  max_rounds: 3
+  prompt: |
+    The check round below failed. Fix every listed failure in one pass: in the
+    code, or in a test the change has rightly made wrong. Do not weaken, skip,
+    delete or make any check or test conditional, do not edit biome.json,
+    tsconfig*.json, vitest.config.ts or package.json scripts to get past a
+    failure, and do not change expected product behaviour to satisfy a test.
+    A stale docs/openapi.json is fixed with `npm run openapi`.
+merge_checks: [lint, build, test]
