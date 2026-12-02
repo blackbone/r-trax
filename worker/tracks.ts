@@ -67,6 +67,7 @@ import {
 	validateSuffix,
 } from "./paths";
 import { pointerKey } from "./shared/route.js";
+import { signerProblem } from "./signer";
 import { buildSnippet, ruleExpression, snippetName } from "./snippet";
 import {
 	bucketUnavailable,
@@ -213,7 +214,8 @@ export async function getTrack(ctx: Ctx, id: string): Promise<TrackDto> {
 			appliedAt: iso(x.applied_at),
 			checkedAt: iso(x.checked_at),
 		})),
-		bucket: listBuckets(env, cfg).find((b) => b.binding === r.binding) ?? null,
+		bucket:
+			(await listBuckets(ctx)).find((b) => b.binding === r.binding) ?? null,
 		storageStatus: storageStatus(r, cfg, env),
 		storageLocked: (lock.results[0] as { locked: number }).locked === 1,
 		pointerKey: pointerKey(r.storage_prefix, r.pointer_file),
@@ -690,7 +692,7 @@ export async function validateTrack(
 		);
 	// L3–L5
 	const bucket =
-		listBuckets(env, cfg).find((b) => b.binding === storage.binding) ?? null;
+		(await listBuckets(ctx)).find((b) => b.binding === storage.binding) ?? null;
 	if (bucket === null || bucket.status !== "ok") {
 		const reason = bucket?.status ?? "not_found";
 		issues.push(
@@ -719,7 +721,7 @@ export async function validateTrack(
 				"signer_not_configured",
 				null,
 				"storage.binding",
-				`Upload signing is not set up for ${storage.binding}: uploads to this track will fail until the R2 token from the Setup page (or a signer profile of its own) is stored.`,
+				signerProblem(storage.binding, bucket.signer),
 			),
 		);
 

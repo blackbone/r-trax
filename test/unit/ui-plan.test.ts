@@ -5,6 +5,7 @@ import {
 	partRange,
 	relativePath,
 	routeExamples,
+	setupGate,
 } from "../../src/plan";
 import type { TrackConfig } from "../../worker/api/schemas";
 
@@ -174,5 +175,30 @@ describe("routeExamples", () => {
 			"—",
 			"—",
 		]);
+	});
+});
+
+describe("setupGate", () => {
+	const ok = { apiToken: "ok", r2Token: "ok" } as const;
+	const r2Missing = { apiToken: "ok", r2Token: "missing" } as const;
+
+	it("shows Setup instead of Tracks to admins until both tokens are ok; Setup and Users stay", () => {
+		const admin = { admin: true, setup: r2Missing };
+		for (const path of ["", "tracks/*", "tracks/*/edit", "new"])
+			expect(setupGate(path, admin)).toBe("setup");
+		expect(setupGate("setup", admin)).toBeNull();
+		expect(setupGate("users", admin)).toBeNull();
+		expect(
+			setupGate("", {
+				admin: true,
+				setup: { apiToken: "rejected", r2Token: "ok" },
+			}),
+		).toBe("setup");
+	});
+
+	it("gives non-admins the notice until set up, and gates nothing once both are ok", () => {
+		expect(setupGate("", { admin: false, setup: r2Missing })).toBe("notice");
+		expect(setupGate("", { admin: true, setup: ok })).toBeNull();
+		expect(setupGate("tracks/*", { admin: false, setup: ok })).toBeNull();
 	});
 });

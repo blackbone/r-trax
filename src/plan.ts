@@ -1,7 +1,7 @@
 // Pure helpers of the admin UI: no DOM, no React, no api.ts (design 04 §A.2), so the Workers test pool
 // can load this file. The URL → key example uses the delivery code itself.
 
-import type { TrackConfig } from "../worker/api/schemas";
+import type { MeDto, TrackConfig } from "../worker/api/schemas";
 import {
 	decodePathname,
 	encodeKey,
@@ -138,4 +138,17 @@ export function chunks<T>(items: T[], n: number): T[][] {
 	const out: T[][] = [];
 	for (let i = 0; i < items.length; i += n) out.push(items.slice(i, i + n));
 	return out;
+}
+
+/**
+ * Until both Cloudflare tokens are accepted, admins get Setup for every page but Setup and Users, and
+ * everyone else gets a one-line notice. null: show the page asked for.
+ */
+export function setupGate(
+	path: string,
+	me: Pick<MeDto, "admin" | "setup">,
+): "setup" | "notice" | null {
+	if (me.setup.apiToken === "ok" && me.setup.r2Token === "ok") return null;
+	if (!me.admin) return "notice";
+	return path === "setup" || path === "users" ? null : "setup";
 }

@@ -1,5 +1,6 @@
 import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
 import { requireAdmin } from "../auth";
+import { verifyToken } from "../cloudflare";
 import { listHistory } from "../history";
 import { deleteUser, listUsers, putUser } from "../users";
 import type { AppEnv } from "./app";
@@ -74,8 +75,12 @@ const deleteUserRoute = createRoute({
 });
 
 export function registerUsers(app: OpenAPIHono<AppEnv>): void {
-	app.openapi(meRoute, (c) => {
-		const { id, cfg } = c.var.ctx;
+	app.openapi(meRoute, async (c) => {
+		const { id, cfg, env, log } = c.var.ctx;
+		const [apiToken, r2Token] = await Promise.all([
+			verifyToken(env, "CF_API_TOKEN", cfg.accountId, log),
+			verifyToken(env, "CF_R2_TOKEN", cfg.accountId, log),
+		]);
 		return c.json(
 			{
 				type: id.type,
@@ -91,6 +96,7 @@ export function registerUsers(app: OpenAPIHono<AppEnv>): void {
 					partBytes: cfg.upload.partBytes,
 					urlTtlSeconds: cfg.upload.urlTtlSeconds,
 				},
+				setup: { apiToken: apiToken.status, r2Token: r2Token.status },
 			},
 			200,
 		);

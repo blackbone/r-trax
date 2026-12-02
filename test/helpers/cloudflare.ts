@@ -69,6 +69,23 @@ export type Call = { method: string; path: string; search: string };
 
 const API = "https://api.cloudflare.com/client/v4";
 const TOKEN = "test-token";
+/** The id every token verify answers with: the Access Key ID uploads are signed with. */
+export const TOKEN_ID = "fedcba9876543210fedcba9876543210";
+const VERIFY = /^\/(user|accounts\/[^/]+)\/tokens\/verify$/;
+const verified = () =>
+	HttpResponse.json({
+		success: true,
+		errors: [],
+		result: { id: TOKEN_ID, status: "active" },
+	});
+
+/** Both token verify endpoints accept every token (test/setup.ts serves this before each test). */
+export function serveTokenVerify(): void {
+	network.use(
+		http.get(`${API}/user/tokens/verify`, verified),
+		http.get(`${API}/accounts/:account/tokens/verify`, verified),
+	);
+}
 
 const hex = () => crypto.randomUUID().replaceAll("-", "");
 const ok = (result: unknown, result_info?: unknown, status = 200) =>
@@ -147,6 +164,8 @@ export function fakeCloudflare(
 		const url = new URL(request.url);
 		const path = url.pathname.slice("/client/v4".length);
 		const method = request.method;
+		// Token verify is not part of the fake's call log: it is cached per isolate, not per test.
+		if (method === "GET" && VERIFY.test(path)) return verified();
 		calls.push({ method, path, search: url.search });
 		const line = `${method} ${path}`;
 		const fi = faults.findIndex((f) =>

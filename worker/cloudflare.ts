@@ -622,3 +622,91 @@ export function cloudflareApi(
 			),
 	};
 }
+
+export type TokenCheck =
+	| { status: "missing" | "rejected" }
+	| { status: "ok"; id: string };
+
+const TOKEN_FAILURE_TTL_MS = 60_000;
+/** Per isolate, by token value: a new secret value means a new Worker version, so success is kept. */
+const tokenChecks = new Map<
+	string,
+	{ until: number; result: Promise<TokenCheck> }
+>();
+
+/**
+ * Is the secret `name` set and active? Asks Cloudflare's token verify endpoint with the token itself:
+ * the account endpoint first for a `cfat_` token, else the user endpoint; the other one on a 4xx.
+ * Success is cached for the isolate, failure for a minute. Never throws.
+ */
+export function verifyToken(
+	env: Env,
+	name: "CF_API_TOKEN" | "CF_R2_TOKEN",
+	accountId: string,
+	log: Ctx["log"],
+): Promise<TokenCheck> {
+	const token = secret(env, name);
+	if (token === undefined) return Promise.resolve({ status: "missing" });
+	let hit = tokenChecks.get(token);
+	if (!hit || hit.until < Date.now()) {
+		const entry = {
+			until: Number.POSITIVE_INFINITY,
+			result: checkToken(token, accountId, log),
+		};
+		entry.result.then((r) => {
+			if (r.status !== "ok") entry.until = Date.now() + TOKEN_FAILURE_TTL_MS;
+		});
+		tokenChecks.set(token, entry);
+		hit = entry;
+	}
+	return hit.result;
+}
+
+async function checkToken(
+	token: string,
+	accountId: string,
+	log: Ctx["log"],
+): Promise<TokenCheck> {
+	const ends = [
+		{ path: "/user/tokens/verify", template: "/user/tokens/verify" },
+		...(accountId
+			? [
+					{
+						path: `/accounts/${seg(accountId)}/tokens/verify`,
+						template: "/accounts/:account/tokens/verify",
+					},
+				]
+			: []),
+	];
+	if (token.startsWith("cfat_")) ends.reverse();
+	for (const { path, template } of ends) {
+		const started = Date.now();
+		let status = 0;
+		let result: unknown;
+		try {
+			const res = await fetch(BASE + path, {
+				headers: { authorization: `Bearer ${token}` },
+				signal: AbortSignal.timeout(LIMITS.cfTimeoutMs),
+			});
+			status = res.status;
+			const body: unknown = await res.json().catch(() => null);
+			if (isObj(body)) result = body.result;
+		} catch {
+			// No answer: status stays 0, rejected below.
+		}
+		log(status === 200 ? "info" : "warn", "cf.call", {
+			method: "GET",
+			path: template,
+			status,
+			durationMs: Date.now() - started,
+		});
+		if (status >= 400 && status < 500) continue;
+		return status === 200 &&
+			isObj(result) &&
+			result.status === "active" &&
+			str(result.id)
+			? { status: "ok", id: result.id }
+			: { status: "rejected" };
+	}
+	return { status: "rejected" };
+}

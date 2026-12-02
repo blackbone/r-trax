@@ -28,17 +28,15 @@ export default defineConfig({
 					CF_ACCOUNT_ID: "0123456789abcdef0123456789abcdef",
 					WORKER_NAME: "r-trax",
 					CF_API_TOKEN: "test-token",
-					R2_SIGNER_DEFAULT_ACCESS_KEY_ID: "test",
-					R2_SIGNER_DEFAULT_SECRET_ACCESS_KEY: "test",
+					CF_R2_TOKEN: "test-r2-token",
 					BUCKETS: {
 						R2_WEB: {
 							bucket: "example-web",
-							signer: "DEFAULT",
 							publicOrigin: "https://web-origin.test",
 						},
-						R2_CONFIG: { bucket: "example-config", signer: "DEFAULT" },
+						R2_CONFIG: { bucket: "example-config" },
 						// Same physical bucket as R2_WEB (alias detection).
-						R2_WEB_ALIAS: { bucket: "example-web", signer: "DEFAULT" },
+						R2_WEB_ALIAS: { bucket: "example-web" },
 					},
 					// 6 MiB / 5 MiB: multipart with an 11 MiB object.
 					UPLOAD_SINGLE_MAX_BYTES: 6291456,

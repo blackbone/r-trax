@@ -16,11 +16,18 @@ import { call, SERVICE, seedUser } from "../helpers/api";
 import {
 	type FakeCloudflare,
 	fakeCloudflare,
+	TOKEN_ID,
 	type ZoneSeed,
 } from "../helpers/cloudflare";
 import { network } from "../helpers/network";
 
 serveJwks();
+
+const deps = (e: Env, cfg: ReturnType<typeof loadConfig>) => ({
+	env: e,
+	cfg,
+	log: () => {},
+});
 
 const FIELDS = [
 	"binding",
@@ -60,6 +67,8 @@ describe("GET /buckets", () => {
 		expect(body.items[0].reasons).toEqual(["no_public_origin"]);
 		for (const v of [
 			"test-token",
+			"test-r2-token",
+			TOKEN_ID,
 			env.CF_ACCOUNT_ID,
 			"test-aud",
 			"DEFAULT",
@@ -69,25 +78,40 @@ describe("GET /buckets", () => {
 			expect(text).not.toContain(v);
 	});
 
-	it("reports unmapped, unbound and missing-secret buckets", () => {
+	it("reports unmapped, unbound and missing-token buckets", async () => {
 		const e = {
 			...env,
 			R2_EXTRA: env.R2_WEB,
 			R2_WEB_ALIAS: undefined,
-			R2_SIGNER_DEFAULT_SECRET_ACCESS_KEY: "",
+			CF_R2_TOKEN: "",
 		} as unknown as Env;
-		const items = listBuckets(e, loadConfig(env));
+		const items = await listBuckets(deps(e, loadConfig(env)));
 		expect(items.map((b) => [b.binding, b.status, b.signer])).toEqual([
-			["R2_CONFIG", "ok", "secret_missing"],
-			["R2_EXTRA", "unmapped", "no_profile"],
-			["R2_WEB", "ok", "secret_missing"],
-			["R2_WEB_ALIAS", "unbound", "secret_missing"],
+			["R2_CONFIG", "ok", "missing"],
+			["R2_EXTRA", "unmapped", "missing"],
+			["R2_WEB", "ok", "missing"],
+			["R2_WEB_ALIAS", "unbound", "missing"],
 		]);
 		expect(items[1].reasons).toEqual([
 			"unmapped",
-			"no_signer_profile",
+			"r2_token_missing",
 			"no_public_origin",
 		]);
+	});
+
+	it("reports a token Cloudflare does not accept as rejected", async () => {
+		network.use(
+			http.get("https://api.cloudflare.com/client/v4/user/tokens/verify", () =>
+				HttpResponse.json({
+					success: true,
+					result: { id: "x", status: "disabled" },
+				}),
+			),
+		);
+		const e = { ...env, CF_R2_TOKEN: "disabled-token" } as unknown as Env;
+		const items = await listBuckets(deps(e, loadConfig(env)));
+		expect(items.every((b) => b.signer === "rejected")).toBe(true);
+		expect(items[0].reasons).toContain("r2_token_rejected");
 	});
 });
 
@@ -111,9 +135,13 @@ describe("upload key reach (GET /buckets?access=true)", () => {
 		const cfg = loadConfig(e);
 		const calls = s3({ "example-web": 200, "example-config": 403 });
 		const access = async (refresh = false) =>
-			(await withUploadAccess(e, cfg, listBuckets(e, cfg), refresh)).map(
-				(b) => [b.binding, b.uploadAccess],
-			);
+			(
+				await withUploadAccess(
+					deps(e, cfg),
+					await listBuckets(deps(e, cfg)),
+					refresh,
+				)
+			).map((b) => [b.binding, b.uploadAccess]);
 		expect(await access()).toEqual([
 			["R2_CONFIG", "not_in_token"],
 			["R2_WEB", "reachable"],
@@ -135,10 +163,14 @@ describe("upload key reach (GET /buckets?access=true)", () => {
 	it("makes no S3 call for buckets without a configured signer", async () => {
 		const e = {
 			...env,
-			R2_SIGNER_DEFAULT_SECRET_ACCESS_KEY: "",
+			CF_R2_TOKEN: "",
 		} as unknown as Env;
 		const cfg = loadConfig(e);
-		const items = await withUploadAccess(e, cfg, listBuckets(e, cfg), true);
+		const items = await withUploadAccess(
+			deps(e, cfg),
+			await listBuckets(deps(e, cfg)),
+			true,
+		);
 		expect(items.every((b) => b.uploadAccess === undefined)).toBe(true);
 	});
 

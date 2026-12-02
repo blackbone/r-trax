@@ -26,7 +26,6 @@ export type BucketProfile = {
 	jurisdiction: "default" | "eu" | "fedramp" | "us";
 	identity: string;
 	s3Endpoint: string;
-	signer: string | null;
 	publicOrigin: string | null;
 };
 
@@ -123,10 +122,6 @@ const BucketEntry = z.object({
 	bucket: z.string().min(1).optional(),
 	jurisdiction: z.enum(["eu", "fedramp", "us"]).optional(),
 	accountId: z.string().min(1).optional(),
-	signer: z
-		.string()
-		.regex(/^[A-Z][A-Z0-9_]*$/)
-		.optional(),
 	publicOrigin: z
 		.string()
 		.refine((s) => {
@@ -176,7 +171,6 @@ export function bucketProfile(
 		jurisdiction: j ?? "default",
 		identity: `${accountId}/${j ?? "default"}/${b.bucket ?? bucket}`,
 		s3Endpoint: `https://${accountId}${j ? `.${j}` : ""}.r2.cloudflarestorage.com`,
-		signer: b.signer ?? null,
 		publicOrigin: b.publicOrigin?.replace(/\/$/, "") ?? null,
 	};
 }

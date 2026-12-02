@@ -1,19 +1,25 @@
 import { env } from "cloudflare:workers";
+import { AwsV4Signer } from "aws4fetch";
 import { HttpResponse, http } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { verifyToken } from "../../worker/cloudflare";
 import { loadConfig } from "../../worker/env";
 import { encodeKey } from "../../worker/shared/route.js";
-import { getSigner, signerKeys, signingKeys } from "../../worker/signer";
+import { getSigner, signingKeys } from "../../worker/signer";
+import { TOKEN_ID } from "../helpers/cloudflare";
 import { network } from "../helpers/network";
 
-const profile = loadConfig(env).buckets.R2_WEB;
+const cfg = loadConfig(env);
+const deps = { env, cfg, log: () => {} };
+const profile = cfg.buckets.R2_WEB;
+const API = "https://api.cloudflare.com/client/v4";
 const AT = Date.UTC(2026, 11, 1, 12, 0, 0);
 
 afterEach(() => vi.restoreAllMocks());
 
 describe("signPut", () => {
 	it("signs exactly host, if-none-match, content-type and content-length", async () => {
-		const r = await getSigner(env, profile).signPut(
+		const r = await (await getSigner(deps, profile)).signPut(
 			"site/v1/a.txt",
 			{ contentType: "text/plain" },
 			5,
@@ -35,7 +41,7 @@ describe("signPut", () => {
 	});
 
 	it("adds every provided metadata header to the signed set and to the returned headers", async () => {
-		const r = await getSigner(env, profile).signPut(
+		const r = await (await getSigner(deps, profile)).signPut(
 			"k",
 			{
 				contentType: "text/html",
@@ -64,7 +70,7 @@ describe("signPut", () => {
 
 	it("puts the key into the URL path with encodeKey, under the bucket", async () => {
 		const key = "site/v1/a b/ü%+#?.txt";
-		const r = await getSigner(env, profile).signPut(
+		const r = await (await getSigner(deps, profile)).signPut(
 			key,
 			{ contentType: "text/plain" },
 			1,
@@ -77,7 +83,7 @@ describe("signPut", () => {
 	});
 
 	it("expires after the TTL, counted from the signing time", async () => {
-		const r = await getSigner(env, profile).signPut(
+		const r = await (await getSigner(deps, profile)).signPut(
 			"k",
 			{ contentType: "text/plain" },
 			1,
@@ -93,7 +99,7 @@ describe("signPut", () => {
 	it("reuses the derived signing key across URLs", async () => {
 		signingKeys.clear();
 		const spy = vi.spyOn(crypto.subtle, "sign");
-		const s = getSigner(env, profile);
+		const s = await getSigner(deps, profile);
 		await s.signPut("a", { contentType: "text/plain" }, 1, 60, AT);
 		const first = spy.mock.calls.length;
 		await s.signPut("b", { contentType: "text/plain" }, 1, 60, AT);
@@ -102,20 +108,30 @@ describe("signPut", () => {
 		expect(signingKeys.size).toBe(1);
 	});
 
-	it("throws signer_not_configured for an unknown profile or without its secrets", () => {
-		expect(() => getSigner(env, { ...profile, signer: "NOPE" })).toThrowError(
-			expect.objectContaining({ code: "signer_not_configured" }),
+	it("throws signer_not_configured when CF_R2_TOKEN is missing or rejected", async () => {
+		const missing = { ...env, CF_R2_TOKEN: "" } as unknown as Env;
+		await expect(
+			getSigner({ ...deps, env: missing }, profile),
+		).rejects.toMatchObject({
+			code: "signer_not_configured",
+			details: { binding: "R2_WEB" },
+			message: expect.stringContaining("wrangler secret put CF_R2_TOKEN"),
+		});
+		network.use(
+			http.get(`${API}/user/tokens/verify`, () =>
+				HttpResponse.json({ success: false }, { status: 401 }),
+			),
+			http.get(`${API}/accounts/:account/tokens/verify`, () =>
+				HttpResponse.json({ success: false }, { status: 401 }),
+			),
 		);
-		const e = {
-			...env,
-			R2_SIGNER_DEFAULT_SECRET_ACCESS_KEY: "",
-		} as unknown as Env;
-		expect(() => getSigner(e, profile)).toThrowError(
-			expect.objectContaining({
-				code: "signer_not_configured",
-				details: { binding: "R2_WEB" },
-			}),
-		);
+		const bad = { ...env, CF_R2_TOKEN: "revoked-token" } as unknown as Env;
+		const e = await getSigner({ ...deps, env: bad }, profile).catch((x) => x);
+		expect(e).toMatchObject({
+			code: "signer_not_configured",
+			message: expect.stringContaining("does not accept CF_R2_TOKEN"),
+		});
+		expect(JSON.stringify(e)).not.toContain("revoked-token");
 	});
 });
 
@@ -126,7 +142,7 @@ describe("multipart", () => {
 	const err = (code: string) => `<Error><Code>${code}</Code></Error>`;
 
 	it("signPart signs only host and content-length and keeps partNumber/uploadId in the query", async () => {
-		const r = await getSigner(env, profile).signPart(
+		const r = await (await getSigner(deps, profile)).signPart(
 			"site/v1/big.bin",
 			"r2-id",
 			2,
@@ -152,7 +168,7 @@ describe("multipart", () => {
 				);
 			}),
 		);
-		const s = getSigner(env, profile);
+		const s = await getSigner(deps, profile);
 		expect(await s.listParts("site/v1/big.bin", "r2-id")).toEqual([
 			{ partNumber: 1, size: 5, etag: '"e1"' },
 			{ partNumber: 2, size: 3, etag: '"e2"' },
@@ -182,7 +198,7 @@ describe("multipart", () => {
 				return new HttpResponse("<CompleteMultipartUploadResult/>");
 			}),
 		);
-		const s = getSigner(env, profile);
+		const s = await getSigner(deps, profile);
 		const parts = [{ partNumber: 1, size: 5, etag: '"e1"' }];
 		const done = () => s.completeMultipart("site/v1/big.bin", "r2-id", parts);
 		expect(await done()).toBe("completed");
@@ -220,50 +236,126 @@ describe("multipart", () => {
 	});
 });
 
-describe("signing profile", () => {
-	const credential = async (e: Env, signer: string | null) =>
-		new URL(
-			(
-				await getSigner(e, { ...profile, signer }).signPut(
-					"k",
-					{ contentType: "text/plain" },
-					1,
-					60,
-					AT,
-				)
-			).url,
-		).searchParams.get("X-Amz-Credential");
-
-	it("signs with DEFAULT when the bucket names no signer", async () => {
-		expect(await credential(env, null)).toMatch(/^test\//);
-		expect(signerKeys(env, undefined)).not.toBeTypeOf("string");
-	});
-
-	it("uses an explicit profile and never falls back to DEFAULT", async () => {
-		const e = {
-			...env,
-			R2_SIGNER_X_ACCESS_KEY_ID: "x-key",
-			R2_SIGNER_X_SECRET_ACCESS_KEY: "x-secret",
-		} as unknown as Env;
-		expect(await credential(e, "X")).toMatch(/^x-key\//);
-		expect(signerKeys(env, "X")).toBe("secret_missing");
-		expect(() => getSigner(env, { ...profile, signer: "X" })).toThrowError(
-			expect.objectContaining({ code: "signer_not_configured" }),
+describe("keys from CF_R2_TOKEN", () => {
+	it("signs with the token id and the lowercase hex SHA-256 of the token value", async () => {
+		const r = await (await getSigner(deps, profile)).signPut(
+			"k",
+			{ contentType: "text/plain" },
+			1,
+			60,
+			AT,
+		);
+		const q = new URL(r.url).searchParams;
+		expect(q.get("X-Amz-Credential")).toMatch(new RegExp(`^${TOKEN_ID}/`));
+		const digest = await crypto.subtle.digest(
+			"SHA-256",
+			new TextEncoder().encode("test-r2-token"),
+		);
+		const secretAccessKey = [...new Uint8Array(digest)]
+			.map((b) => b.toString(16).padStart(2, "0"))
+			.join("");
+		const url = new URL(`${profile.s3Endpoint}/example-web/k`);
+		url.searchParams.set("X-Amz-Expires", "60");
+		const want = await new AwsV4Signer({
+			method: "PUT",
+			url: url.toString(),
+			headers: r.headers,
+			accessKeyId: TOKEN_ID,
+			secretAccessKey,
+			service: "s3",
+			region: "auto",
+			datetime: "20261201T120000Z",
+			signQuery: true,
+			allHeaders: true,
+		}).sign();
+		expect(q.get("X-Amz-Signature")).toBe(
+			want.url.searchParams.get("X-Amz-Signature"),
 		);
 	});
+});
 
-	it("without DEFAULT secrets a bucket with no signer is no_profile and points to the R2 token", () => {
-		const e = {
-			...env,
-			R2_SIGNER_DEFAULT_ACCESS_KEY_ID: "",
-		} as unknown as Env;
-		expect(signerKeys(e, null)).toBe("no_profile");
-		expect(() => getSigner(e, { ...profile, signer: null })).toThrowError(
-			expect.objectContaining({
-				code: "signer_not_configured",
-				message: expect.stringContaining("R2 token on the Setup page"),
+describe("verifyToken", () => {
+	const seen: string[] = [];
+	const answer = (user: number | object, account: number | object) => {
+		seen.length = 0;
+		const reply = (a: number | object) =>
+			typeof a === "number"
+				? HttpResponse.json({ success: false }, { status: a })
+				: HttpResponse.json({ success: true, result: a });
+		network.use(
+			http.get(`${API}/user/tokens/verify`, () => {
+				seen.push("user");
+				return reply(user);
+			}),
+			http.get(`${API}/accounts/:account/tokens/verify`, ({ params }) => {
+				seen.push(`account:${params.account}`);
+				return reply(account);
 			}),
 		);
+	};
+	const logged: string[] = [];
+	const check = (token: string) =>
+		verifyToken(
+			{ CF_R2_TOKEN: token } as unknown as Env,
+			"CF_R2_TOKEN",
+			"acc",
+			(_l, event, fields) => logged.push(JSON.stringify({ event, fields })),
+		);
+	const active = { id: "token-id-1", status: "active" };
+
+	it("asks the account endpoint first for cfat_ tokens, else the user endpoint, the other one on a 4xx", async () => {
+		answer(active, active);
+		expect(await check("cfat_one")).toEqual({ status: "ok", id: "token-id-1" });
+		expect(seen).toEqual(["account:acc"]);
+		answer(active, active);
+		expect(await check("plain-one")).toEqual({
+			status: "ok",
+			id: "token-id-1",
+		});
+		expect(seen).toEqual(["user"]);
+		answer(active, 401);
+		expect((await check("cfat_two")).status).toBe("ok");
+		expect(seen).toEqual(["account:acc", "user"]);
+		answer(403, active);
+		expect((await check("plain-two")).status).toBe("ok");
+		expect(seen).toEqual(["user", "account:acc"]);
+		answer(404, 404);
+		expect((await check("plain-gone")).status).toBe("rejected");
+		expect(logged.join()).not.toMatch(/plain-|cfat_|token-id-1/);
+	});
+
+	it("disabled, expired and 5xx are rejected, without trying the other endpoint", async () => {
+		for (const [token, user] of [
+			["plain-disabled", { id: "x", status: "disabled" }],
+			["plain-expired", { id: "x", status: "expired" }],
+			["plain-down", 503],
+		] as const) {
+			answer(user, active);
+			expect(await check(token)).toEqual({ status: "rejected" });
+			expect(seen).toEqual(["user"]);
+		}
+		expect(
+			await verifyToken({} as Env, "CF_R2_TOKEN", "acc", () => {}),
+		).toEqual({ status: "missing" });
+	});
+
+	it("keeps success for the isolate and retries a failure after 60 seconds", async () => {
+		answer(active, active);
+		await check("plain-cached");
+		answer(503, 503);
+		expect((await check("plain-cached")).status).toBe("ok");
+		expect(seen).toEqual([]);
+		expect((await check("plain-flaky")).status).toBe("rejected");
+		answer(active, active);
+		expect((await check("plain-flaky")).status).toBe("rejected");
+		expect(seen).toEqual([]);
+		const now = Date.now();
+		vi.spyOn(Date, "now").mockReturnValue(now + 61_000);
+		expect((await check("plain-flaky")).status).toBe("ok");
+		expect(seen).toEqual(["user"]);
+		vi.spyOn(Date, "now").mockReturnValue(now + 10 * 86_400_000);
+		answer(503, 503);
+		expect((await check("plain-cached")).status).toBe("ok");
 	});
 });
 
@@ -284,11 +376,13 @@ describe("uploadAccess", () => {
 					return new HttpResponse("", { status });
 				}),
 			);
-			expect(await getSigner(env, profile).uploadAccess()).toBe(want);
+			expect(await (await getSigner(deps, profile)).uploadAccess()).toBe(want);
 		}
 		expect(seen[0].searchParams.get("list-type")).toBe("2");
 		expect(seen[0].searchParams.get("max-keys")).toBe("1");
 		network.use(http.get(LIST, () => HttpResponse.error()));
-		expect(await getSigner(env, profile).uploadAccess()).toBe("unknown");
+		expect(await (await getSigner(deps, profile)).uploadAccess()).toBe(
+			"unknown",
+		);
 	});
 });

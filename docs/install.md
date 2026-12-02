@@ -26,7 +26,7 @@ This page installs r-trax on your own Cloudflare account on the Workers Free pla
 | `unmapped` | Bound, but r-trax could not learn the bucket name: no `bucket` in `BUCKETS` and the API did not give it. Setup says why and what to do. |
 | `unbound`  | Listed in `BUCKETS` but not bound in `r2_buckets`.                                                                                      |
 
-- **Signer status:** `configured`, `no_profile` (the bucket has no `signer` and the `DEFAULT` secrets of the R2 token are not set) or `secret_missing` (the bucket's own `signer` profile lacks a secret). Uploads need `configured`.
+- **Upload signing:** `configured`, `missing` (`CF_R2_TOKEN` is not set) or `rejected` (Cloudflare does not accept it or did not answer). Uploads need `configured`.
 - **Upload key:** `reachable`, `not in the R2 token` or `unknown`, for `ok` buckets with signer `configured`: whether the R2 token's bucket list includes the bucket. See [cloudflare-token.md](./cloudflare-token.md#the-r2-token).
 - **Zones and hostnames.** With the API token r-trax lists the zones the token can read and, per zone, the proxied A, AAAA and CNAME records (one page of up to 500 records), whether Worker mode and Snippet mode are available, and a check of a single hostname. It never creates or changes DNS records. Results are cached in D1 for 5 minutes; Setup, Refresh bypasses the cache.
 
@@ -70,7 +70,7 @@ Secrets, when you add them ([advanced.md](./advanced.md)), live only in Cloudfla
 
 Open `https://r-trax.<subdomain>.workers.dev`. Cloudflare Access asks you to log in. The first person who passes Access while the users table is empty becomes an administrator. Open **Setup**: it shows the token status, the zones, the buckets and the upload limits. Press **Refresh** after every change.
 
-Expected result on a fresh install: no token and no bucket yet; Setup says how to add each. Continue with [advanced.md](./advanced.md). Once a bucket, its signing secrets and `CF_API_TOKEN` are set, the bucket shows `ok`, signing `configured`, the zone is listed and Worker mode is `available` for it.
+Expected result on a fresh install: no token and no bucket yet. Setup shows a line for each token (not set) and says how to add each; until both tokens are set and accepted, an administrator sees Setup instead of Tracks and other users see "r-trax is not set up yet. Ask an administrator." Continue with [advanced.md](./advanced.md). Once a bucket, `CF_R2_TOKEN` and `CF_API_TOKEN` are set, the bucket shows `ok`, signing `configured` and the zone is listed.
 
 ## Allow browser uploads
 

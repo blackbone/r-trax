@@ -4,6 +4,7 @@ import { env, exports } from "cloudflare:workers";
 import { HttpResponse, http } from "msw";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { serveJwks } from "../helpers/access";
+import { serveTokenVerify } from "../helpers/cloudflare";
 import { network } from "../helpers/network";
 import { activateFresh, readyVersion } from "../helpers/publish";
 import { serveS3 } from "../helpers/s3";
@@ -37,6 +38,7 @@ describe("scenario 16: switch cost", () => {
 				return HttpResponse.json({ success: false }, { status: 500 });
 			}),
 		);
+		serveTokenVerify();
 		const b = env.R2_WEB;
 		const writes = ["put", "delete", "createMultipartUpload"].map((m) =>
 			vi.spyOn(b, m as "put"),

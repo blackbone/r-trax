@@ -76,7 +76,7 @@ Permissions: **any** means any authenticated identity; **admin** means an admini
 | ---------------------------------------------------- | ----------------------------- | --- | ----------- | ---------------------------------------------------------------------------------- |
 | `GET /health`                                        | none                          |     | 200         | Liveness check                                                                     |
 | `GET /openapi.json`                                  | any                           |     | 200         | Live OpenAPI document                                                              |
-| `GET /me`                                            | any                           |     | 200         | Caller identity, track permissions and upload limits                               |
+| `GET /me`                                            | any                           |     | 200         | Caller identity, track permissions, upload limits and `setup`                      |
 | `GET /buckets`                                       | admin                         |     | 200         | R2 bindings known to the Worker and their status                                   |
 | `GET /zones`                                         | admin                         |     | 200         | Zones the Cloudflare API token can read (`?refresh=true` skips the 5-minute cache) |
 | `GET /zones/{zoneId}/hosts`                          | admin                         |     | 200         | Zone capabilities, proxied hosts, optional `?hostname=` check                      |
@@ -123,7 +123,7 @@ Every list answers the same envelope:
 - A cursor is opaque. Do not build or edit one; a malformed cursor is `invalid_cursor`.
 - Order: tracks by id; versions newest first; files in byte order of the path; history newest first.
 - `GET /buckets` is not paged and always has `nextCursor: null`; the zone endpoints behave the same.
-- `GET /buckets?access=true` adds `uploadAccess` (`reachable`, `not_in_token`, `unknown`) to buckets that are `ok` with signer `configured`: one S3 list call per bucket with the upload key, cached 5 minutes per isolate; `refresh=true` checks again. Without `access=true` no S3 call is made.
+- `GET /buckets?access=true` adds `uploadAccess` (`reachable`, `not_in_token`, `unknown`) to buckets that are `ok` with signer `configured`: one S3 list call per bucket with the key derived from `CF_R2_TOKEN`, cached 5 minutes per isolate; `refresh=true` checks again. Without `access=true` no S3 call is made.
 
 ```sh
 cursor=""
@@ -209,7 +209,7 @@ Every error has the same body, with the HTTP status of the table below:
 | `provider_rejected`             | 502  | The Cloudflare API refused a call. `details.cfStatus` and `details.cfCodes` are Cloudflare's.                                                                                                                             |
 | `provider_unavailable`          | 503  | Cloudflare or R2 did not answer. Retry after `Retry-After`.                                                                                                                                                               |
 | `setup_incomplete`              | 503  | Required configuration is missing or invalid; `details.missing` lists the names. Fix `wrangler.jsonc` and deploy again.                                                                                                   |
-| `signer_not_configured`         | 503  | Neither the bucket's own profile nor `DEFAULT` (the R2 token) has its two secrets. See [install](./install.md).                                                                                                                        |
+| `signer_not_configured`         | 503  | `CF_R2_TOKEN` is not set (create the R2 token on Setup, `npx wrangler secret put CF_R2_TOKEN`) or Cloudflare does not accept it. See [install](./install.md).                                                                          |
 
 Codes that only appear inside `operation.error` of a finished operation, not as an HTTP status:
 
@@ -285,7 +285,7 @@ A write whose expected values no longer match fails with `stale_revision` and `d
 
 ## Request limits
 
-Body size, batch sizes, file sizes and the lifetime of upload URLs are listed in [limits](./limits.md). The values that apply to your deployment are returned by `GET /me` under `limits`:
+Body size, batch sizes, file sizes and the lifetime of upload URLs are listed in [limits](./limits.md). `GET /me` also returns `setup: { apiToken, r2Token }`, each `"missing"`, `"rejected"` (including Cloudflare not answering) or `"ok"`; it always answers 200. The values that apply to your deployment are returned by `GET /me` under `limits`:
 
 ```sh
 rtrax "$RTRAX/me" | jq .limits

@@ -19,6 +19,7 @@ const FIELDS = [
 ];
 const SECRETS = [
 	"test-token",
+	"test-r2-token",
 	"test-aud",
 	"https://team.test",
 	"0123456789abcdef0123456789abcdef",
@@ -26,12 +27,17 @@ const SECRETS = [
 ];
 
 describe("scenario 01: buckets", () => {
-	it("lists two, then three bindings with whitelisted fields only", () => {
+	it("lists two, then three bindings with whitelisted fields only", async () => {
 		const cfg = loadConfig(env);
 		const two = { ...env, R2_WEB_ALIAS: undefined } as unknown as Env;
-		const before = listBuckets(two, cfg).filter((b) => b.status === "ok");
+		const log = () => {};
+		const before = (await listBuckets({ env: two, cfg, log })).filter(
+			(b) => b.status === "ok",
+		);
 		expect(before.map((b) => b.binding)).toEqual(["R2_CONFIG", "R2_WEB"]);
-		const after = listBuckets(env, cfg).filter((b) => b.status === "ok");
+		const after = (await listBuckets({ env, cfg, log })).filter(
+			(b) => b.status === "ok",
+		);
 		expect(after.map((b) => b.binding)).toEqual([
 			"R2_CONFIG",
 			"R2_WEB",

@@ -6,7 +6,7 @@ This page shows how to publish from a script or a CI job: the credentials it nee
 
 - An Access **service token** (client id and client secret) accepted by a Service Auth policy on the admin application. Setup is in [access](./access.md).
 - The API base URL, for example `https://r-trax.<subdomain>.workers.dev/api/v1`.
-- Nothing else. File bytes go straight to R2 through short-lived presigned URLs, so no bucket key is stored in CI. The Cloudflare API token and the R2 signing secrets live only in the Worker.
+- Nothing else. File bytes go straight to R2 through short-lived presigned URLs, so no bucket key is stored in CI. The Cloudflare API token and the R2 token live only in the Worker.
 
 In v1 every service token is a master administrator. It can create and delete tracks, manage users and activate any version. Keep it in your CI's secret store, use one token per pipeline, and rotate it if it leaks. Per-track permissions apply to people, not to service tokens.
 

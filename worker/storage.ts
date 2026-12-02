@@ -1,4 +1,9 @@
-import { CfApiError, type CfR2Binding, cloudflareApi } from "./cloudflare";
+import {
+	CfApiError,
+	type CfR2Binding,
+	cloudflareApi,
+	verifyToken,
+} from "./cloudflare";
 import {
 	type BucketEntry,
 	type BucketProfile,
@@ -11,12 +16,7 @@ import {
 import { ApiError } from "./errors";
 import { Budget } from "./operations";
 import { POINTER_MAX_BYTES } from "./shared/route.js";
-import {
-	getSigner,
-	type ObjectMeta,
-	signerKeys,
-	type UploadAccess,
-} from "./signer";
+import { getSigner, type ObjectMeta, type UploadAccess } from "./signer";
 
 export function isR2Bucket(v: unknown): v is R2Bucket {
 	const b = v as Record<string, unknown> | null;
@@ -42,7 +42,8 @@ export type BucketInfo = {
 	jurisdiction: string | null;
 	/** unbound: BUCKETS entry without a binding in env. */
 	status: "ok" | "unmapped" | "unbound";
-	signer: "configured" | "no_profile" | "secret_missing";
+	/** From CF_R2_TOKEN: set and accepted, not set, or not accepted by Cloudflare. */
+	signer: "configured" | "missing" | "rejected";
 	publicOrigin: string | null;
 	reasons: string[];
 	/** Only from withUploadAccess, for ok buckets with a configured signer. */
@@ -136,7 +137,13 @@ export async function withDiscoveredBuckets(
 }
 
 /** Scans the env for R2 bindings (design 03 §1.1); returns ONLY the safe fields of BucketInfo. */
-export function listBuckets(env: Env, cfg: Config): BucketInfo[] {
+export async function listBuckets(
+	ctx: Pick<Ctx, "env" | "cfg" | "log">,
+): Promise<BucketInfo[]> {
+	const { env, cfg } = ctx;
+	const r2 = (await verifyToken(env, "CF_R2_TOKEN", cfg.accountId, ctx.log))
+		.status;
+	const signer = r2 === "ok" ? "configured" : r2;
 	const found = r2Bindings(env);
 	const names = [...new Set([...found, ...Object.keys(cfg.buckets)])].sort();
 	const okIdentity = new Map<string, string[]>();
@@ -148,14 +155,12 @@ export function listBuckets(env: Env, cfg: Config): BucketInfo[] {
 	return names.map((binding): BucketInfo => {
 		const p = cfg.buckets[binding];
 		const bound = found.includes(binding);
-		const keys = signerKeys(env, p?.signer);
-		const signer = typeof keys === "string" ? keys : "configured";
 		const reasons = [
 			...(!p ? ["unmapped"] : []),
 			...(!p && bound && cfg.discoveryFailure ? [cfg.discoveryFailure] : []),
 			...(!bound ? ["unbound"] : []),
-			...(signer === "no_profile" ? ["no_signer_profile"] : []),
-			...(signer === "secret_missing" ? ["signer_secret_missing"] : []),
+			...(signer === "missing" ? ["r2_token_missing"] : []),
+			...(signer === "rejected" ? ["r2_token_rejected"] : []),
 			...(!p?.publicOrigin ? ["no_public_origin"] : []),
 			...(p && bound
 				? (okIdentity.get(p.identity) ?? [])
@@ -186,13 +191,12 @@ const accessChecks = new WeakMap<
  * cached LIMITS.inventoryTtlMs per isolate; `refresh` bypasses the cache. Only for the Setup page.
  */
 export async function withUploadAccess(
-	env: Env,
-	cfg: Config,
+	ctx: Pick<Ctx, "env" | "cfg" | "log">,
 	items: BucketInfo[],
 	refresh: boolean,
 ): Promise<BucketInfo[]> {
-	const checks = accessChecks.get(env) ?? new Map();
-	accessChecks.set(env, checks);
+	const checks = accessChecks.get(ctx.env) ?? new Map();
+	accessChecks.set(ctx.env, checks);
 	return Promise.all(
 		items.map(async (b) => {
 			if (b.status !== "ok" || b.signer !== "configured") return b;
@@ -200,7 +204,9 @@ export async function withUploadAccess(
 			if (refresh || !hit || hit.until < Date.now()) {
 				hit = {
 					until: Date.now() + LIMITS.inventoryTtlMs,
-					result: getSigner(env, cfg.buckets[b.binding]).uploadAccess(),
+					result: getSigner(ctx, ctx.cfg.buckets[b.binding]).then((s) =>
+						s.uploadAccess(),
+					),
 				};
 				checks.set(b.binding, hit);
 			}

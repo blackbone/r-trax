@@ -7,6 +7,7 @@ import TrackForm from "./pages/TrackForm";
 import Tracks from "./pages/Tracks";
 import Users from "./pages/Users";
 import Version from "./pages/Version";
+import { setupGate } from "./plan";
 import { Pending, useLoad } from "./ui";
 
 const signOut = import.meta.env.DEV ? null : (
@@ -17,6 +18,10 @@ function page(seg: string[], me: MeDto): ReactNode {
 	// Ids sit at the odd positions: "tracks/*/versions/*".
 	const path = seg.map((s, i) => (i % 2 ? "*" : s)).join("/");
 	const [, t, , v] = seg;
+	const gate = setupGate(path, me);
+	if (gate === "notice")
+		return <p>r-trax is not set up yet. Ask an administrator.</p>;
+	if (gate === "setup") return <Setup me={me} />;
 	if (seg.length === 0) return <Tracks me={me} />;
 	if (me.admin) {
 		if (path === "setup") return <Setup me={me} />;
@@ -94,7 +99,7 @@ export default function App() {
 		<>
 			<nav>
 				<strong>r-trax</strong>
-				<a href="#/">Tracks</a>
+				{setupGate("", me.data) === null && <a href="#/">Tracks</a>}
 				{me.data.admin && <a href="#/setup">Setup</a>}
 				{me.data.admin && <a href="#/users">Users</a>}
 				<span className="end">

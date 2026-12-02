@@ -1,8 +1,8 @@
-# Cloudflare API token, R2 credentials and configuration reference
+# Cloudflare API token, R2 token and configuration reference
 
-This page covers the credentials r-trax needs and every setting that configures it: the Cloudflare API token (which permission each feature needs, the pre-filled creation link, how to scope it and store it), the R2 S3 credentials used to sign browser and CI uploads, and a reference of every secret and variable in `wrangler.jsonc`. For the install order see [install.md](./install.md).
+This page covers the credentials r-trax needs and every setting that configures it: the Cloudflare API token (which permission each feature needs, the pre-filled creation link, how to scope it and store it), the R2 token used to sign browser and CI uploads, and a reference of every secret and variable in `wrangler.jsonc`. For the install order see [install.md](./install.md).
 
-Three secrets exist, stored as Worker secrets and nowhere else: `R2_SIGNER_<PROFILE>_ACCESS_KEY_ID` and `R2_SIGNER_<PROFILE>_SECRET_ACCESS_KEY` (needed for uploads) and `CF_API_TOKEN` (needed for zones and routes, and optionally for learning bucket names). All three are optional: the Deploy to Cloudflare button asks for none of them, and you add them later with `wrangler secret put` ([advanced.md](./advanced.md)). r-trax never accepts a token value through the UI or API, never stores one in D1, and never prints one in logs.
+Two secrets exist, stored as Worker secrets and nowhere else: `CF_API_TOKEN` (needed for zones and routes, and optionally for learning bucket names) and `CF_R2_TOKEN` (needed for uploads). The Deploy to Cloudflare button asks for neither, and you add them later with `wrangler secret put` ([advanced.md](./advanced.md)). Until both are stored and accepted by Cloudflare, Setup is all an administrator sees and other users see "r-trax is not set up yet. Ask an administrator." r-trax never accepts a token value through the UI or API, never stores one in D1, and never prints one in logs.
 
 ## Permissions by feature
 
@@ -20,7 +20,7 @@ The token is used only by `worker/cloudflare.ts`, always read or write to the Cl
 Not needed, and not to be granted:
 
 - DNS Edit. r-trax never creates, changes or deletes DNS records.
-- Any R2 or D1 permission, and Workers Scripts Edit. Storage is reached through bindings and the S3 credentials below, and `wrangler` deploys with your own login.
+- Any R2 or D1 permission, and Workers Scripts Edit. Storage is reached through bindings and the R2 token below, and `wrangler` deploys with your own login.
 - Account-wide "all zones, all permissions" tokens.
 
 About Workers Scripts Read: r-trax reads only this Worker's settings (`CF_ACCOUNT_ID`, `WORKER_NAME`) to take each R2 binding's bucket name and jurisdiction, and keeps the answer in memory until the Worker is deployed again (a failure is retried after a minute). The permission lets the token read the code and settings of every Worker in the account, not their secret values. It is optional: without it name each bucket in `BUCKETS` as before. Without it, or when the call fails, Setup shows the binding `unmapped` with one reason: `no_api_token`, `no_account_id`, `token_permission_missing`, `worker_not_found` (wrong `WORKER_NAME`) or `cloudflare_unavailable`. A binding in the `fedramp-high` jurisdiction stays `unmapped`: r-trax has no S3 endpoint for it.
@@ -65,45 +65,46 @@ Steps:
 npx wrangler secret put CF_API_TOKEN
 ```
 
-5. Open Setup and press **Refresh**. A working token shows "Accepted by Cloudflare" and the number of readable zones.
+5. Reload Setup. Its top line shows whether `CF_API_TOKEN` is set and accepted by Cloudflare. Press **Refresh** to read the zones.
 
 If the zone list is empty with a token that is limited to specific zones, widen **Zone Resources** to all zones of the account and report it. One community report says a single-zone token can fail on the plain zone-list call; that has not been confirmed (as of 2026-12-02).
 
-Setup checks the token only by reading: it lists zones, then per zone reads DNS records, Workers routes and snippets. Results are cached in D1 for 5 minutes; **Refresh** bypasses the cache. Each request has a small budget of Cloudflare calls, so very large zones are read partially (one DNS page of 500 records).
+Setup checks the token's acceptance with Cloudflare's token verify call (shown in the top line, see [the R2 token](#the-r2-token)) and lists the zones, one line per zone. It does not read DNS records, Workers routes or snippets per zone. Results are cached in D1 for 5 minutes; **Refresh** bypasses the cache.
 
 To rotate: create a new token, run `wrangler secret put CF_API_TOKEN` again, press Refresh, then delete the old token in the dashboard.
 
 ## The R2 token
 
-r-trax uses two tokens. The API token above (`CF_API_TOKEN`) has no R2 permission. Uploads are signed with a second one, an R2 API token, and its bucket list decides which buckets accept uploads.
+r-trax uses two tokens. The API token above (`CF_API_TOKEN`) has no R2 permission. Uploads are signed with a second one, an R2 API token stored as `CF_R2_TOKEN`, and its bucket list decides which buckets accept uploads.
 
-A Workers R2 binding cannot create presigned URLs. Browser and CI uploads send files straight to R2 through short-lived presigned URLs, and finalizing a multipart upload goes through the S3 API. Both need an S3 access key. Without it everything else still works but uploads fail with `503 signer_not_configured`.
+A Workers R2 binding cannot create presigned URLs. Browser and CI uploads send files straight to R2 through short-lived presigned URLs, and finalizing a multipart upload goes through the S3 API. Both need an S3 access key. Without `CF_R2_TOKEN`, or when Cloudflare does not accept it, everything else still works but uploads fail with `503 signer_not_configured`.
 
 Create it from Setup, **Create the R2 token**. The button opens `https://dash.cloudflare.com/?to=/:account/r2/api-tokens/create%3Ftype%3Duser`: after the account picker it lands on R2, Create User API Token (checked in a real dashboard, 2026-12-02). The page cannot be pre-filled:
 
 1. Permission **Object Read & Write**. Do not grant Admin permissions.
 2. **Apply to specific buckets only**, and tick the buckets r-trax may upload to.
-3. Create the token and copy the Access Key ID and the Secret Access Key; the secret is shown once.
-4. Store them as the `DEFAULT` profile:
+3. Create the token and copy the token value, shown once. Do not use the Access Key ID or the Secret Access Key that the page also shows.
+4. Store it, then reload Setup:
 
 ```sh
-npx wrangler secret put R2_SIGNER_DEFAULT_ACCESS_KEY_ID
-npx wrangler secret put R2_SIGNER_DEFAULT_SECRET_ACCESS_KEY
+npx wrangler secret put CF_R2_TOKEN
 ```
 
 To let r-trax upload to another bucket, or to stop it, add or remove the bucket in this token in the dashboard. No redeploy and no `BUCKETS` entry is needed.
 
-Profiles:
+How the S3 keys are found: r-trax asks Cloudflare who the token is (`GET /user/tokens/verify` or `GET /accounts/{account_id}/tokens/verify`, called with the token itself; a value starting with `cfat_` tries the account endpoint first, any other the user endpoint first, and on a 4xx it tries the other one). The Access Key ID is the token's id from that answer and the Secret Access Key is the lowercase hex SHA-256 of the token value. A token counts only when Cloudflare answers `status: "active"`. A success is kept until the Worker is deployed again; a failure is retried after a minute. The same verify runs for `CF_API_TOKEN`.
 
-- Every bucket whose `BUCKETS` entry has no `signer`, or that has no entry at all, signs with `DEFAULT`.
-- A bucket with its own key gets `"signer": "<PROFILE>"` in `BUCKETS`. A profile is a name in capitals, digits and underscores starting with a letter (`CONFIG`, `EU_BACKUP`). Its secrets are `R2_SIGNER_<PROFILE>_ACCESS_KEY_ID` and `R2_SIGNER_<PROFILE>_SECRET_ACCESS_KEY`. Such a bucket never falls back to `DEFAULT`.
+> **Not verified against live Cloudflare.** This behaviour is implemented from Cloudflare's documentation and tested against mocks only. Check it on your own account before relying on it: _store a freshly created R2 token as `CF_R2_TOKEN`, reload Setup and confirm that its top line says the token is accepted and that the Upload key column shows `reachable` for a bucket in the token._ That the token verify calls answer for these tokens, and that the derived Access Key ID and Secret Access Key are accepted by R2, come from Cloudflare's documentation.
+
 - A bucket in a jurisdiction (`eu`, `fedramp`, `us`) is reached through its own endpoint; r-trax derives it from `jurisdiction` (from `BUCKETS` or learned from the API).
-- The signer status in Setup is `configured`, `no_profile` (no `signer` and no `DEFAULT` secrets) or `secret_missing` (the bucket's own profile lacks a secret).
+- Upload signing in Setup (`GET /buckets`, field `signer`) is `configured`, `missing` (`CF_R2_TOKEN` not set) or `rejected` (Cloudflare does not accept it or did not answer). Buckets then show the reason `r2_token_missing` or `r2_token_rejected`.
 - The **Upload key** column in Setup shows whether the key reaches each bucket: `reachable`, `not in the R2 token` or `unknown`. r-trax checks it with one S3 list call (`ListObjectsV2`, one key) per bucket that is `ok` and `configured`: 200 is reachable, 403 is not in the token, any other answer is unknown. Only the Setup page asks for it; the answer is cached for 5 minutes and **Refresh** checks again. Uploads, the track form and public delivery never make this call. Not checked on live Cloudflare: that R2 answers 403 for a bucket outside the token's list.
 
 > What was verified live (2026-12-02, one real R2 bucket, by a script, not through a deployed r-trax): a presigned single PUT with signed `If-None-Match: *`, `Content-Type` and `Content-Length` (a second PUT to the same URL answers 412 and keeps the stored bytes; another length, type or missing header answers 403); presigned multipart parts; completing a multipart upload with `If-None-Match: *`; rejection of unequal parts; tampered or expired URLs answer 403. Not verified: bucket CORS with browser uploads ([r2-cors.md](./r2-cors.md)), parts above 6 MiB, expiry of a part URL, concurrent PUTs to one key, and the whole path through a deployed Worker.
 
-To rotate, create a new R2 token, run both `secret put` commands again, then delete the old token. Upload URLs already issued with the old key stop working when the old token is deleted; request new upload URLs.
+To rotate, create a new R2 token, run `npx wrangler secret put CF_R2_TOKEN` again (this makes a new Worker version), then delete the old token. Upload URLs already issued with the old key stop working when the old token is deleted; request new upload URLs.
+
+Moving from the earlier signing secrets: earlier versions signed uploads with a pair of per-profile Access Key ID and Secret Access Key secrets and a `signer` field in `BUCKETS`. Both are gone. Create the R2 token as above and store `CF_R2_TOKEN`; the old secrets are then unused and can be deleted (`npx wrangler secret list` shows their names, `npx wrangler secret delete <name>` removes one). An old `signer` key in `BUCKETS` is ignored, not an error. Keys from any token other than `CF_R2_TOKEN` are no longer used, so a bucket that had its own profile must be in the R2 token's bucket list.
 
 ## Configuration reference
 
@@ -146,7 +147,6 @@ Upload sizes, URL lifetime, work budgets and the Worker-mode route cache also ha
     "bucket": "r-trax-files",                       // optional with Workers Scripts Read: physical bucket name
     "jurisdiction": "eu",                           // optional: eu | fedramp | us
     "accountId": "00000000000000000000000000000000", // optional: account used for the S3 endpoint
-    "signer": "EXTRA",                              // optional: own signing profile instead of DEFAULT
     "publicOrigin": "https://files-origin.example.org" // optional: only for Snippet mode
   }
 }
@@ -158,16 +158,14 @@ Upload sizes, URL lifetime, work budgets and the Worker-mode route cache also ha
 | `bucket`       | The bucket's name. Optional: without it r-trax learns the name and jurisdiction from the Cloudflare API ([Workers Scripts Read](#permissions-by-feature)). Values in the entry win over the API's. If you rename the bucket at install time, change it here too. |
 | `jurisdiction` | Must match the `jurisdiction` of the `r2_buckets` entry.                                                                                                                                                                                                         |
 | `accountId`    | Account used for the S3 endpoint and the bucket identity. Defaults to `CF_ACCOUNT_ID`; normally leave it out.                                                                                                                                                    |
-| `signer`       | `^[A-Z][A-Z0-9_]*$`. Optional: without it the bucket signs uploads with the `DEFAULT` profile ([the R2 token](#the-r2-token)). Use it only for a bucket with its own key.                                                                                           |
 | `publicOrigin` | HTTPS origin without a path; a trailing slash is removed. Makes every object in the bucket publicly readable; see [install.md](./install.md#adding-a-paid-zone-with-snippets). A track cannot use the origin's hostname.                                         |
 
 ### Secrets
 
-| Secret                                  | Required    | Purpose                                                  | Without it                                                                                                                                                                                            |
-| --------------------------------------- | ----------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `R2_SIGNER_<PROFILE>_ACCESS_KEY_ID`     | for uploads | Access Key ID of the profile's R2 token.                 | Uploads to buckets using the profile (`DEFAULT`: every bucket without `signer`) fail with `signer_not_configured`.                                                                                                                               |
-| `R2_SIGNER_<PROFILE>_SECRET_ACCESS_KEY` | for uploads | Matching Secret Access Key.                              | Same.                                                                                                                                                                                                 |
-| `CF_API_TOKEN`                          | no          | Cloudflare API token ([above](#permissions-by-feature)). | Zones, hostname checks and route or snippet changes fail with `setup_incomplete`; bound buckets without a `bucket` in `BUCKETS` stay `unmapped`. Setup shows how to add it. Live tracks keep serving. |
+| Secret         | Required    | Purpose                                                      | Without it                                                                                                                                                                                            |
+| -------------- | ----------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CF_API_TOKEN` | no          | Cloudflare API token ([above](#permissions-by-feature)).     | Zones, hostname checks and route or snippet changes fail with `setup_incomplete`; bound buckets without a `bucket` in `BUCKETS` stay `unmapped`. Setup shows how to add it. Live tracks keep serving. |
+| `CF_R2_TOKEN`  | for uploads | Token value of the R2 token ([the R2 token](#the-r2-token)). | Uploads fail with `signer_not_configured`. Setup shows how to create and store it. Live tracks keep serving.                                                                                          |
 
 ## See also
 

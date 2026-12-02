@@ -101,6 +101,6 @@ Details of uploads, statuses and retries are in [publishing.md](./publishing.md)
 ## See also
 
 - [install.md](./install.md): where CORS fits in the install.
-- [cloudflare-token.md](./cloudflare-token.md): the R2 signing credentials that issue the upload links.
+- [cloudflare-token.md](./cloudflare-token.md): the R2 token that issues the upload links.
 - [publishing.md](./publishing.md): uploads in the UI and from CI.
 - [verification.md](./verification.md): what has not been verified.

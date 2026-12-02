@@ -40,7 +40,7 @@ Things that are by design and not vulnerabilities:
 
 Do not open a public issue, pull request or discussion for a vulnerability. Never post, anywhere:
 
-- the Cloudflare API token, R2 access keys or secret access keys, Access service token client ids and secrets, or any value of `CF_API_TOKEN` or `R2_SIGNER_*`;
+- the Cloudflare API token, derived S3 keys, token ids, Access service token client ids and secrets, or any value of `CF_API_TOKEN` or `CF_R2_TOKEN`;
 - presigned upload URLs (the query string is a credential until it expires);
 - the contents of `.dev.vars`;
 - real account ids, zone ids, hostnames, Access team domains or AUD tags from your deployment, in logs, screenshots or `wrangler.jsonc`.

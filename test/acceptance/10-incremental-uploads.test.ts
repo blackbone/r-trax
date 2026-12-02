@@ -5,6 +5,7 @@ import { HttpResponse, http } from "msw";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { serveJwks } from "../helpers/access";
 import { call, SERVICE } from "../helpers/api";
+import { serveTokenVerify } from "../helpers/cloudflare";
 import { network } from "../helpers/network";
 import { S3_HOST, s3Calls, serveS3, upload } from "../helpers/s3";
 import { seedFullTrack } from "../helpers/seed";
@@ -19,6 +20,7 @@ beforeEach(() => {
 			return HttpResponse.error();
 		}),
 	);
+	serveTokenVerify();
 	serveS3();
 });
 beforeAll(() => seedFullTrack({ id: "walk" }));

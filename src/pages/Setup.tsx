@@ -5,8 +5,6 @@ import {
 	type BucketInfo,
 	type MeDto,
 	type Page,
-	type ZoneDetailResponse,
-	type ZoneDto,
 	type ZonesResponse,
 } from "../api";
 import { ADVANCED_BUCKETS, ErrorBox, fmtBytes, Pending, useLoad } from "../ui";
@@ -24,9 +22,6 @@ const TOKEN_URL = `https://dash.cloudflare.com/profile/api-tokens?permissionGrou
 // No account id needed: the dashboard asks for the account, then opens R2 → Create User API Token.
 const R2_TOKEN_URL =
 	"https://dash.cloudflare.com/?to=/:account/r2/api-tokens/create%3Ftype%3Duser";
-
-const SIGNER_COMMANDS = `npx wrangler secret put R2_SIGNER_DEFAULT_ACCESS_KEY_ID
-npx wrangler secret put R2_SIGNER_DEFAULT_SECRET_ACCESS_KEY`;
 
 const ACCESS: Record<string, string> = {
 	reachable: "reachable",
@@ -48,64 +43,30 @@ const DISCOVERY: Record<string, string> = {
 		"The Cloudflare API did not answer, so the bucket names could not be learned. r-trax tries again in a minute; press Refresh then.",
 };
 
-const DNS: Record<string, string> = {
-	ok: "ok",
-	permission_missing: "permission missing",
-	unavailable: "unavailable",
+const ZONE_REASON: Record<string, string> = {
+	zone_not_active: "the zone is not active",
+	other_account: "it belongs to another account",
 };
 
-function ZoneRow(p: { zone: ZoneDto; auto: boolean; refresh: number }) {
-	const [on, setOn] = useState(p.auto);
-	const q = p.refresh ? "?refresh=true" : "";
-	const d = useLoad(
-		(signal) =>
-			on
-				? api<ZoneDetailResponse>(
-						"GET",
-						`/zones/${p.zone.id}/hosts${q}`,
-						undefined,
-						{
-							signal,
-						},
-					)
-				: Promise.resolve(null),
-		[on, q],
-	);
-	const z = p.zone;
-	const cap = (c: { status: string; message: string }) => (
-		<td>
-			{c.status}
-			<div className="muted">{c.message}</div>
-		</td>
-	);
+const TOKEN_STATE = {
+	ok: "set and accepted by Cloudflare.",
+	missing: "not set.",
+	rejected: "not accepted by Cloudflare, or Cloudflare did not answer.",
+};
+
+function TokenLine(p: {
+	name: string;
+	status: keyof typeof TOKEN_STATE;
+	what: string;
+}) {
 	return (
-		<tr>
-			<td>
-				{z.name}
-				{!z.sameAccount && <div className="muted">other account</div>}
-			</td>
-			<td>{z.account.name}</td>
-			<td>{z.status}</td>
-			{d.data ? (
-				<>
-					<td>{DNS[d.data.dns.status]}</td>
-					{cap(d.data.capabilities.worker)}
-					{cap(d.data.capabilities.snippet)}
-				</>
-			) : (
-				<td colSpan={3}>
-					{d.data === null ? (
-						<button type="button" onClick={() => setOn(true)}>
-							Check
-						</button>
-					) : d.error !== undefined ? (
-						<ErrorBox error={d.error} onRetry={d.reload} />
-					) : (
-						"Loading…"
-					)}
-				</td>
-			)}
-		</tr>
+		<p>
+			<code>{p.name}</code>: {TOKEN_STATE[p.status]}
+			{p.status === "missing" &&
+				` Create the ${p.what} below and store it with npx wrangler secret put ${p.name}, then reload this page.`}
+			{p.status === "rejected" &&
+				` Check the ${p.what} in the Cloudflare dashboard, store it again with npx wrangler secret put ${p.name}, then reload this page.`}
+		</p>
 	);
 }
 
@@ -135,6 +96,15 @@ export default function Setup({ me }: { me: MeDto }) {
 	return (
 		<>
 			<h1>Setup</h1>
+			<TokenLine
+				name="CF_API_TOKEN"
+				status={me.setup.apiToken}
+				what="API token"
+			/>
+			<TokenLine name="CF_R2_TOKEN" status={me.setup.r2Token} what="R2 token" />
+			{me.setup.apiToken === "ok" && me.setup.r2Token === "ok" ? null : (
+				<p>Tracks appear once both tokens are set and accepted.</p>
+			)}
 			<button type="button" onClick={() => setRefresh((n) => n + 1)}>
 				Refresh
 			</button>
@@ -204,23 +174,19 @@ export default function Setup({ me }: { me: MeDto }) {
 					Choose Apply to specific buckets only and tick the buckets r-trax may
 					upload to.
 				</li>
+				<li>Create the token.</li>
 				<li>
-					Create the token and copy the Access Key ID and the Secret Access Key.
-					The secret is shown only once.
+					Copy the token value (not the Access Key ID or Secret Access Key). It
+					is shown only once.
 				</li>
-				<li>Store both as Worker secrets, in the project folder:</li>
+				<li>Store it as a Worker secret, in the project folder:</li>
 			</ol>
-			<pre>{SIGNER_COMMANDS}</pre>
+			<pre>npx wrangler secret put CF_R2_TOKEN</pre>
 			<p>
-				Then press Refresh. To add or remove a bucket later, edit the token's
-				bucket list in the dashboard; no redeploy is needed. The Upload key
-				column below shows the result after Refresh.
-			</p>
-			<p>
-				A bucket can use its own key instead: give it a <code>signer</code> in{" "}
-				<code>BUCKETS</code> and store{" "}
-				<code>R2_SIGNER_&lt;PROFILE&gt;_ACCESS_KEY_ID</code> and{" "}
-				<code>R2_SIGNER_&lt;PROFILE&gt;_SECRET_ACCESS_KEY</code>.
+				Then reload this page. r-trax derives the S3 keys for signing from the
+				token value. To add or remove a bucket later, edit the token's bucket
+				list in the dashboard; no redeploy is needed. The Upload key column
+				below shows the result after Refresh.
 			</p>
 
 			<h2>Zones</h2>
@@ -229,30 +195,16 @@ export default function Setup({ me }: { me: MeDto }) {
 			) : z.items.length === 0 ? (
 				<p>The API token sees no zones.</p>
 			) : (
-				<div className="scroll">
-					<table>
-						<thead>
-							<tr>
-								<th>Zone</th>
-								<th>Account</th>
-								<th>Status</th>
-								<th>DNS read</th>
-								<th>Worker mode</th>
-								<th>Snippet mode</th>
-							</tr>
-						</thead>
-						<tbody>
-							{z.items.map((zone, i) => (
-								<ZoneRow
-									key={zone.id}
-									zone={zone}
-									auto={i < 5}
-									refresh={refresh}
-								/>
-							))}
-						</tbody>
-					</table>
-				</div>
+				<ul>
+					{z.items.map((zone) => (
+						<li key={zone.id}>
+							{zone.name}
+							{!zone.sameAccount && ` (account ${zone.account.name})`}
+							{!zone.selectable &&
+								` — not selectable: ${zone.reasons.map((r) => ZONE_REASON[r]).join(", ")}`}
+						</li>
+					))}
+				</ul>
 			)}
 
 			<h2>Buckets</h2>

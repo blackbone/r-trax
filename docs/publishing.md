@@ -465,7 +465,7 @@ All codes and statuses are in [api](./api.md#errors). The ones that matter here:
 | `version_exists`, `invalid_version_id`                           | create, import            | Reused or malformed id                                    |
 | `invalid_path`, `unsupported_metadata`, `file_too_large`         | register                  | Path rule, metadata form, size above part size × 1000     |
 | `file_conflict`, `upload_set_closed`                             | register                  | Changed parameters, or a new path after finalize          |
-| `signer_not_configured`, `bucket_unavailable`, `bucket_mismatch` | register, parts, complete | Signing secrets or binding configuration                  |
+| `signer_not_configured`, `bucket_unavailable`, `bucket_mismatch` | register, parts, complete | R2 token or binding configuration                         |
 | `invalid_parts`, `upload_expired`, `object_mismatch`             | parts, complete, finalize | See [Large files](#large-files) and [Finalize](#finalize) |
 | `empty_version`, `version_state_conflict`                        | finalize, abort, import   | Nothing registered, or the version is in the wrong state  |
 | `version_not_ready`, `stale_revision`, `pointer_conflict`        | activate                  | Not finalized, or the pointer changed                     |

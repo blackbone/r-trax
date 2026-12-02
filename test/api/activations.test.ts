@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { writePointer } from "../../worker/storage";
 import { serveJwks } from "../helpers/access";
 import { seedUser } from "../helpers/api";
+import { serveTokenVerify } from "../helpers/cloudflare";
 import { network } from "../helpers/network";
 import {
 	activate,
@@ -442,6 +443,7 @@ describe("activation", () => {
 				return HttpResponse.json({ success: false }, { status: 500 });
 			}),
 		);
+		serveTokenVerify();
 		const calls = ["put", "delete", "createMultipartUpload"].map((m) =>
 			vi.spyOn(bucket, m as "put"),
 		);

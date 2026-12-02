@@ -5,7 +5,7 @@ import { type Ctx, loadConfig } from "../../worker/env";
 import { validateTrack } from "../../worker/tracks";
 import { serveJwks } from "../helpers/access";
 import { call, SERVICE, seedUser } from "../helpers/api";
-import { fakeCloudflare } from "../helpers/cloudflare";
+import { fakeCloudflare, serveTokenVerify } from "../helpers/cloudflare";
 import { network } from "../helpers/network";
 import type { Op } from "../helpers/publish";
 import { configOf, seedFullTrack, ZONE } from "../helpers/seed";
@@ -35,6 +35,7 @@ beforeEach(() => {
 			return HttpResponse.error();
 		}),
 	);
+	serveTokenVerify();
 });
 
 beforeAll(async () => {
@@ -298,11 +299,11 @@ describe("POST /tracks/validate: local checks", () => {
 		).toEqual(["origin_not_configured/null"]);
 	});
 
-	it("L5 warns when the bucket's signer is not configured", async () => {
+	it("L5 warns when CF_R2_TOKEN is not set", async () => {
 		fakeCloudflare(zones());
 		const e = {
 			...env,
-			R2_SIGNER_DEFAULT_SECRET_ACCESS_KEY: "",
+			CF_R2_TOKEN: "",
 		} as unknown as Env;
 		const { validation } = await validateTrack(
 			ctxWith(e),

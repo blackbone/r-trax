@@ -42,6 +42,7 @@ Version 1. The code is finished and the local test suite passes (54 files, 745 t
 - Cloudflare Access end to end, including service tokens.
 - Learning R2 bucket names from the Worker's settings through the API (Workers Scripts Read).
 - Browser upload with a bucket CORS rule configured.
+- The R2 token: that the S3 keys r-trax derives from `CF_R2_TOKEN` (the token id from Cloudflare's token verify call, and the SHA-256 of the token value) are accepted by R2, and the token verify calls themselves.
 - The Upload key column in Setup: that R2 answers the list call with 403 for a bucket outside the R2 token. (The Create the R2 token link was checked in a real dashboard.)
 - CPU time on Workers Free.
 - The whole Quickstart and First publish below, including the Deploy to Cloudflare button: they have not been run on a fresh account.
@@ -69,11 +70,11 @@ Follow the Quickstart and First publish on a test zone first and compare with [d
 
 Until step 3 the admin answers `503` with these instructions.
 
-Done: the admin UI runs. It has no bucket yet, so nothing can be published. To store files, upload, create routes or change any default, continue with **[Advanced setup](docs/advanced.md)**: R2 buckets, upload signing, CORS, the Cloudflare API token, a custom admin hostname and tuning. Installing without the button: [docs/install.md](docs/install.md#install-by-hand).
+Done: the admin UI runs. It has no bucket yet, so nothing can be published, and Setup asks for the two tokens (`CF_API_TOKEN` and `CF_R2_TOKEN`) before anything else is usable. To store files, upload, create routes or change any default, continue with **[Advanced setup](docs/advanced.md)**: R2 buckets, upload signing, CORS, the Cloudflare API token, a custom admin hostname and tuning. Installing without the button: [docs/install.md](docs/install.md#install-by-hand).
 
 ## First publish
 
-After [R2 buckets](docs/advanced.md#r2-buckets), [upload signing](docs/advanced.md#upload-signing), [CORS](docs/advanced.md#cors) and the [Cloudflare API token](docs/advanced.md#cloudflare-api-token) are set up, Setup shows the bucket `ok`, signing `configured` and your zone with Worker mode `available`. Example names: public hostname `cdn.example.org`, bucket binding `R2`.
+After [R2 buckets](docs/advanced.md#r2-buckets), [upload signing (`CF_R2_TOKEN`)](docs/advanced.md#upload-signing), [CORS](docs/advanced.md#cors) and the [Cloudflare API token](docs/advanced.md#cloudflare-api-token) are set up, Setup shows the bucket `ok`, signing `configured` and your zone in the zone list. Example names: public hostname `cdn.example.org`, bucket binding `R2`.
 
 1. Add a proxied DNS record for `cdn.example.org` in the zone (a placeholder is enough if nothing is behind it). r-trax never creates DNS records. [docs/install.md](docs/install.md#prepare-the-public-hostname)
 2. Create the first track: **New track** with bucket `R2`, prefix `site/prod/`, pointer file `release`, your zone, hostname `cdn.example.org`, mount `/site/`, mode Worker, index file `index.html`. Press **Check**, then **Create track**. The route can take up to about a minute to answer.
@@ -98,7 +99,7 @@ The same flow works from a script or CI with an Access service token: [docs/publ
 | [docs/install.md](docs/install.md)                   | Button and manual install, paid zone with Snippets, security checklist                     |
 | [docs/advanced.md](docs/advanced.md)                 | Optional setup: R2 buckets, upload signing, CORS, API token, admin hostname, tuning        |
 | [docs/access.md](docs/access.md)                     | Access application, first administrator, users and permissions, service tokens             |
-| [docs/cloudflare-token.md](docs/cloudflare-token.md) | API token, R2 signing credentials, every variable and secret                               |
+| [docs/cloudflare-token.md](docs/cloudflare-token.md) | API token, R2 token, every variable and secret                                             |
 | [docs/r2-cors.md](docs/r2-cors.md)                   | CORS rule for browser uploads                                                              |
 | [docs/integration.md](docs/integration.md)           | Entry page for services, CI and agents: what you need, reading versions, pushing versions  |
 | [docs/publishing.md](docs/publishing.md)             | Reserve, upload, finalize, activate, roll back, abort, import                              |

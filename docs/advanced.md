@@ -18,7 +18,7 @@ Example names: `r-trax.<subdomain>.workers.dev` is the Worker's workers.dev addr
 A fresh install has no bucket. The Worker runs, Setup shows "No R2 bucket is bound", the track form explains why it cannot save, and public hostnames answer `404`. To add a bucket:
 
 1. Create it: `npx wrangler r2 bucket create r-trax-files` (or dashboard, R2). `wrangler deploy` also creates a bucket named in `r2_buckets` if it does not exist.
-2. Bind it and describe it in `wrangler.jsonc`. The key under `BUCKETS` must equal the `binding`; that binding name is what tracks refer to. With Workers Scripts Read on the [API token](#cloudflare-api-token), `"bucket"` can be left out (r-trax learns it), and a binding added in the dashboard needs a `BUCKETS` entry only for `publicOrigin` or its own `signer`.
+2. Bind it and describe it in `wrangler.jsonc`. The key under `BUCKETS` must equal the `binding`; that binding name is what tracks refer to. With Workers Scripts Read on the [API token](#cloudflare-api-token), `"bucket"` can be left out (r-trax learns it), and a binding added in the dashboard needs a `BUCKETS` entry only for `publicOrigin`.
 
    ```jsonc
    "r2_buckets": [{ "binding": "R2", "bucket_name": "r-trax-files" }],
@@ -34,15 +34,13 @@ A fresh install has no bucket. The Worker runs, Setup shows "No R2 bucket is bou
 
 `CF_ACCOUNT_ID` is your account id (32 hex characters, in the dashboard URL `dash.cloudflare.com/<account id>`). It builds the R2 S3 endpoint for presigned uploads and is part of each bucket's identity. Set it before the first track; changing it later makes existing tracks answer `bucket_mismatch`. It is not a secret, but do not commit your real value to a public repository.
 
-Every field of a `BUCKETS` entry (`jurisdiction`, `accountId`, `signer`, `publicOrigin`) and the bucket statuses are described in [cloudflare-token.md](./cloudflare-token.md#buckets-entries) and [install.md](./install.md#what-r-trax-can-see).
+Every field of a `BUCKETS` entry (`jurisdiction`, `accountId`, `publicOrigin`) and the bucket statuses are described in [cloudflare-token.md](./cloudflare-token.md#buckets-entries) and [install.md](./install.md#what-r-trax-can-see).
 
 ### More buckets
 
 1. Create the bucket: `npx wrangler r2 bucket create r-trax-extra`.
 2. Add an `r2_buckets` entry `{ "binding": "R2_EXTRA", "bucket_name": "r-trax-extra" }` and a `BUCKETS` entry under the same key: `"R2_EXTRA": { "bucket": "r-trax-extra" }`. A jurisdictional bucket gets `"jurisdiction": "eu"` in both places. With Workers Scripts Read on the token, no `BUCKETS` entry is needed.
-3. Signing, either way:
-   - Add the new bucket to the R2 token in the dashboard (no `signer` needed; it uses `DEFAULT`).
-   - Or create a second R2 API token, name a profile (`"signer": "EXTRA"`) and store `R2_SIGNER_EXTRA_ACCESS_KEY_ID` and `R2_SIGNER_EXTRA_SECRET_ACCESS_KEY`.
+3. Signing: add the new bucket to the R2 token's bucket list in the dashboard. No new secret and no redeploy is needed.
 4. Apply the CORS rule to the new bucket ([CORS](#cors)).
 5. Deploy and press Refresh in Setup. Tracks on other buckets are not touched.
 
@@ -57,17 +55,16 @@ Rules:
 
 Uploads go straight from the browser or CI to R2 with presigned URLs. Signing needs a second token, an R2 API token:
 
-1. Setup, **Create the R2 token**: **Object Read & Write**, **Apply to specific buckets only**, tick your buckets. Keep the Access Key ID and the Secret Access Key. Detail: [cloudflare-token.md](./cloudflare-token.md#the-r2-token).
-2. Store them as the `DEFAULT` profile, which every bucket without its own `signer` uses:
+1. Setup, **Create the R2 token**: **Object Read & Write**, **Apply to specific buckets only**, tick your buckets. Copy the token value (shown once). Detail: [cloudflare-token.md](./cloudflare-token.md#the-r2-token).
+2. Store it as `CF_R2_TOKEN`, then reload Setup:
 
    ```sh
-   npx wrangler secret put R2_SIGNER_DEFAULT_ACCESS_KEY_ID
-   npx wrangler secret put R2_SIGNER_DEFAULT_SECRET_ACCESS_KEY
+   npx wrangler secret put CF_R2_TOKEN
    ```
 
 3. Set `CF_ACCOUNT_ID` ([R2 buckets](#r2-buckets)).
 
-Without them the Worker still runs: Setup shows signing `no_profile` and upload URL requests answer `signer_not_configured`. Adding or removing a bucket in the R2 token later needs no redeploy; the Upload key column in Setup shows the result after Refresh.
+Without it, or when Cloudflare does not accept it, the Worker still runs: Setup shows signing `missing` or `rejected` and upload URL requests answer `signer_not_configured`. Adding or removing a bucket in the R2 token later needs no redeploy; the Upload key column in Setup shows the result after Refresh.
 
 ## CORS
 

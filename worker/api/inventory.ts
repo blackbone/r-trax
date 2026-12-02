@@ -71,15 +71,15 @@ const hostsRoute = createRoute({
 
 export function registerInventory(app: OpenAPIHono<AppEnv>): void {
 	app.openapi(bucketsRoute, async (c) => {
-		const { env, cfg, id } = c.var.ctx;
-		requireAdmin(id);
+		const ctx = c.var.ctx;
+		requireAdmin(ctx.id);
 		const q = c.req.valid("query");
-		const items = listBuckets(env, cfg);
+		const items = await listBuckets(ctx);
 		return c.json(
 			{
 				items:
 					q.access === "true"
-						? await withUploadAccess(env, cfg, items, q.refresh === "true")
+						? await withUploadAccess(ctx, items, q.refresh === "true")
 						: items,
 				nextCursor: null,
 			},

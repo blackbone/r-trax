@@ -317,7 +317,7 @@ function Form(p: {
 						Upload signing: {bucket.signer}. Public origin:{" "}
 						{bucket.publicOrigin ?? "none"}.
 						{bucket.signer !== "configured" &&
-							" Uploads to this bucket will fail until a signing profile is configured (see Setup)."}
+							" Uploads to this bucket will fail until CF_R2_TOKEN is set and accepted (see Setup)."}
 					</div>
 				)}
 				<F label="Storage prefix" hint="Empty, or a path ending with /">

@@ -149,7 +149,7 @@ export async function registerUploads(
 	const v = version as VersionRow;
 	assertUploadable(v);
 	const { bucket, profile } = trackBucket(ctx, track);
-	const signer = getSigner(ctx.env, profile);
+	const signer = await getSigner(ctx, profile);
 
 	const P = track.storage_prefix;
 	const planned = plan(ctx, files, {
@@ -460,7 +460,7 @@ export async function signParts(
 			`Part numbers must be unique integers from 1 to ${count}.`,
 			{ field: "partNumbers", max: count },
 		);
-	const signer = getSigner(ctx.env, trackBucket(ctx, track).profile);
+	const signer = await getSigner(ctx, trackBucket(ctx, track).profile);
 	const at = Math.floor(now() / 1000) * 1000;
 	const r2Id = row.r2_upload_id;
 	const items = await Promise.all(
@@ -507,7 +507,7 @@ export async function completeUpload(
 	};
 	if (row.state === "complete") return done;
 	const { bucket, profile } = trackBucket(ctx, track);
-	const signer = getSigner(ctx.env, profile);
+	const signer = await getSigner(ctx, profile);
 	// U6 / U7
 	const markComplete = () =>
 		run(

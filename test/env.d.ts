@@ -10,8 +10,7 @@ declare namespace Cloudflare {
 		CF_ACCOUNT_ID: string;
 		WORKER_NAME: string;
 		BUCKETS: object;
-		R2_SIGNER_DEFAULT_ACCESS_KEY_ID: string;
-		R2_SIGNER_DEFAULT_SECRET_ACCESS_KEY: string;
+		CF_R2_TOKEN: string;
 		CF_API_TOKEN: string;
 		ROUTE_CACHE_SECONDS: number;
 	}

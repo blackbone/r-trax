@@ -50,8 +50,8 @@
             "type": "string",
             "enum": [
               "configured",
-              "no_profile",
-              "secret_missing"
+              "missing",
+              "rejected"
             ]
           },
           "publicOrigin": {
@@ -2314,6 +2314,32 @@
               "partBytes",
               "urlTtlSeconds"
             ]
+          },
+          "setup": {
+            "type": "object",
+            "properties": {
+              "apiToken": {
+                "type": "string",
+                "enum": [
+                  "missing",
+                  "rejected",
+                  "ok"
+                ]
+              },
+              "r2Token": {
+                "type": "string",
+                "enum": [
+                  "missing",
+                  "rejected",
+                  "ok"
+                ]
+              }
+            },
+            "required": [
+              "apiToken",
+              "r2Token"
+            ],
+            "description": "CF_API_TOKEN and CF_R2_TOKEN: not set, not accepted by Cloudflare (or Cloudflare did not answer), or set and accepted"
           }
         },
         "required": [
@@ -2321,7 +2347,8 @@
           "id",
           "admin",
           "tracks",
-          "limits"
+          "limits",
+          "setup"
         ]
       },
       "UserDto": {

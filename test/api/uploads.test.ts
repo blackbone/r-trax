@@ -317,11 +317,11 @@ describe("POST …/uploads: single PUT", () => {
 		});
 	});
 
-	it("19: without signing secrets nothing is registered (503 signer_not_configured)", async () => {
+	it("19: without CF_R2_TOKEN nothing is registered (503 signer_not_configured)", async () => {
 		await reserve("s19");
 		const e = {
 			...env,
-			R2_SIGNER_DEFAULT_SECRET_ACCESS_KEY: "",
+			CF_R2_TOKEN: "",
 		} as unknown as Env;
 		const ctx = {
 			env: e,

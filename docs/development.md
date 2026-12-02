@@ -14,7 +14,7 @@ worker/                  the Worker (TypeScript)
   auth.ts                Cloudflare Access JWT check, users, dev identity, first-login bootstrap
   db.ts                  D1 helpers: statements, batches, assertions
   storage.ts             R2 binding operations (pointer read/write, listing, multipart)
-  signer.ts              presigned S3 URLs and server-side S3 calls (aws4fetch)
+  signer.ts              presigned S3 URLs and server-side S3 calls (aws4fetch), keys derived from CF_R2_TOKEN
   cloudflare.ts          Cloudflare REST client (zones, DNS, routes, snippets, rules)
   inventory.ts           zones, hosts, hostname check, capability detection
   tracks.ts, versions.ts, uploads.ts, pointer.ts, users.ts, history.ts
@@ -75,10 +75,9 @@ To work with a bucket locally, add the binding to `wrangler.jsonc` as in [advanc
 
 ```sh
 # Bucket map for the local R2 binding (JSON, same shape as in wrangler.jsonc).
-BUCKETS={"R2":{"bucket":"r-trax-files","signer":"DEFAULT"}}
-# Dummy R2 signing credentials (production: `npx wrangler secret put`).
-R2_SIGNER_DEFAULT_ACCESS_KEY_ID=dummy-access-key-id
-R2_SIGNER_DEFAULT_SECRET_ACCESS_KEY=dummy-secret-access-key
+BUCKETS={"R2":{"bucket":"r-trax-files"}}
+# Dummy R2 token (production: `npx wrangler secret put`).
+CF_R2_TOKEN=dummy-r2-token
 # Optional: Cloudflare API token for zones, routes and snippets (production: secret).
 # CF_API_TOKEN=
 # Optional local overrides of vars; see advanced.md#tuning for every name and default.
@@ -87,6 +86,7 @@ R2_SIGNER_DEFAULT_SECRET_ACCESS_KEY=dummy-secret-access-key
 # ROUTE_CACHE_SECONDS=0
 ```
 
+- Locally the dummy `CF_R2_TOKEN` is not a real token, so Cloudflare does not accept it and an administrator sees Setup instead of Tracks (the same for a missing `CF_API_TOKEN`). To work on the Tracks pages against a real account, put real tokens into `.dev.vars`.
 - Local D1 and R2 are emulated and kept under `.wrangler/` (gitignored). Delete that folder to start clean.
 - Name local buckets in `BUCKETS`. Learning bucket names from the Cloudflare API asks for the settings of the deployed Worker, not the local one, so it does not describe local bindings.
 - **Dev identity.** In `npm run dev`, a request to a loopback hostname (`localhost`, `127.0.0.1`, `[::1]`) is signed in as `dev@example.org`, an administrator, with no Access login. The flag exists only in the Vite dev server and under Vitest: `vite build` removes it, and no variable, header or setting can switch it on in a deployed Worker. In production the Worker verifies the Cloudflare Access token itself.
@@ -149,7 +149,7 @@ The API serves the same document at `/api/v1/openapi.json`. See [api.md](./api.m
 
 ## Code rules
 
-- **Module boundaries.** Only `storage.ts` talks to R2 bindings, only `signer.ts` signs S3 requests (it reads the signing secrets; `storage.ts` only checks that they are present), only `cloudflare.ts` calls the Cloudflare API (it is the only reader of `CF_API_TOKEN`), `db.ts` wraps D1 for the management code (public delivery runs its own small read). Route handlers in `worker/api/` validate and delegate. This keeps object storage and signing separable from the HTTP and Cloudflare logic.
+- **Module boundaries.** Only `storage.ts` talks to R2 bindings, only `signer.ts` signs S3 requests (it derives the S3 keys from `CF_R2_TOKEN`), only `cloudflare.ts` calls the Cloudflare API, including token verify (it is the only reader of `CF_API_TOKEN` and the only caller of the verify endpoints), `db.ts` wraps D1 for the management code (public delivery runs its own small read). Route handlers in `worker/api/` validate and delegate. This keeps object storage and signing separable from the HTTP and Cloudflare logic.
 - **No shared transaction across systems.** D1 changes that must be atomic go into one `db.batch()`. There is no transaction across D1, R2 and the Cloudflare API: every external effect is repeatable, every long action is an operation with a cursor, and a lease with a generation number guards each target. Guards that must hold at commit time are expressed as `assertStmt` statements that abort the batch.
 - **Public delivery reads little.** `delivery.ts` and `shared/route.js` read only D1 (live track rows), the bucket binding and the optional `ROUTE_CACHE_SECONDS`; they do not load the admin configuration. `shared/route.js` has no imports so that the Worker, the Snippet and the browser UI use the same resolution code.
 - **Least code.** No dependency is added without a reason. Runtime dependencies are Hono, `@hono/zod-openapi`, zod, jose, aws4fetch, React and React DOM.

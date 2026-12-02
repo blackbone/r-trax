@@ -1,8 +1,10 @@
 import { env } from "cloudflare:workers";
+import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import worker from "../../worker/index";
 import { mintJwt, serveJwks } from "../helpers/access";
 import { SERVICE } from "../helpers/api";
+import { network } from "../helpers/network";
 import { input } from "../helpers/tracks";
 
 serveJwks();
@@ -17,8 +19,7 @@ const {
 	CF_ACCOUNT_ID: _i,
 	WORKER_NAME: _n,
 	CF_API_TOKEN: _t,
-	R2_SIGNER_DEFAULT_ACCESS_KEY_ID: _k,
-	R2_SIGNER_DEFAULT_SECRET_ACCESS_KEY: _s,
+	CF_R2_TOKEN: _k,
 	...minimal
 } = env;
 const ctx = {
@@ -27,7 +28,12 @@ const ctx = {
 	props: {},
 } as unknown as ExecutionContext;
 
-async function admin(method: string, path: string, body?: unknown) {
+async function admin(
+	method: string,
+	path: string,
+	body?: unknown,
+	e = minimal as Env,
+) {
 	return worker.fetch(
 		new Request(`https://r-trax.acct.workers.dev${path}`, {
 			method,
@@ -37,7 +43,7 @@ async function admin(method: string, path: string, body?: unknown) {
 			},
 			body: body === undefined ? undefined : JSON.stringify(body),
 		}),
-		minimal as Env,
+		e,
 		ctx,
 	);
 }
@@ -70,6 +76,46 @@ describe("minimal deploy: no R2 binding, no optional vars or secrets", () => {
 			code: "setup_incomplete",
 			details: { missing: ["CF_API_TOKEN"] },
 		});
+	});
+
+	it("GET /me reports both tokens missing", async () => {
+		const res = await admin("GET", "/api/v1/me");
+		expect(res.status).toBe(200);
+		expect(await res.json()).toMatchObject({
+			setup: { apiToken: "missing", r2Token: "missing" },
+		});
+	});
+
+	it("GET /me reports a rejected or unanswered token and ok, always 200", async () => {
+		network.use(
+			http.get("https://api.cloudflare.com/client/v4/*", ({ request }) => {
+				const auth = request.headers.get("authorization");
+				if (auth === "Bearer me-down-token") return HttpResponse.error();
+				if (auth === "Bearer me-bad-token")
+					return HttpResponse.json({ success: false }, { status: 401 });
+				return HttpResponse.json({
+					success: true,
+					result: { id: "me-token-id", status: "active" },
+				});
+			}),
+		);
+		for (const [token, r2Token] of [
+			["me-bad-token", "rejected"],
+			["me-down-token", "rejected"],
+			["me-good-token", "ok"],
+		]) {
+			const res = await admin("GET", "/api/v1/me", undefined, {
+				...minimal,
+				CF_API_TOKEN: "me-good-token",
+				CF_R2_TOKEN: token,
+			} as Env);
+			expect(res.status).toBe(200);
+			const text = await res.text();
+			expect(JSON.parse(text)).toMatchObject({
+				setup: { apiToken: "ok", r2Token },
+			});
+			expect(text).not.toMatch(/me-.*-token|me-token-id/);
+		}
 	});
 
 	it("answers public hostnames with 404", async () => {

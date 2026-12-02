@@ -1,5 +1,6 @@
 import { AwsClient, AwsV4Signer } from "aws4fetch";
-import { type BucketProfile, secret } from "./env";
+import { verifyToken } from "./cloudflare";
+import { type BucketProfile, type Ctx, secret } from "./env";
 import { ApiError } from "./errors";
 import { encodeKey } from "./shared/route.js";
 
@@ -78,36 +79,45 @@ const unavailable = () =>
 		5,
 	);
 
-/**
- * The signing keys of a bucket: its own `signer` profile, else DEFAULT (the R2 token from Setup).
- * no_profile: no `signer` and no DEFAULT secrets; secret_missing: the named profile lacks a secret.
- */
-export function signerKeys(
-	env: Env,
-	signer: string | null | undefined,
-):
-	| { accessKeyId: string; secretAccessKey: string }
-	| "no_profile"
-	| "secret_missing" {
-	const name = signer ?? "DEFAULT";
-	const accessKeyId = secret(env, `R2_SIGNER_${name}_ACCESS_KEY_ID`);
-	const secretAccessKey = secret(env, `R2_SIGNER_${name}_SECRET_ACCESS_KEY`);
-	if (accessKeyId && secretAccessKey) return { accessKeyId, secretAccessKey };
-	return signer ? "secret_missing" : "no_profile";
+/** The signer_not_configured message for a missing or rejected CF_R2_TOKEN (also used by track validation). */
+export function signerProblem(
+	binding: string,
+	status: "missing" | "rejected",
+): string {
+	return status === "missing"
+		? `Uploads to ${binding} are not possible: create the R2 token on the Setup page and store its value with npx wrangler secret put CF_R2_TOKEN.`
+		: `Uploads to ${binding} are not possible: Cloudflare does not accept CF_R2_TOKEN. Check the R2 token on the Setup page and store its value again with npx wrangler secret put CF_R2_TOKEN.`;
 }
 
-/** Throws ApiError("signer_not_configured", …, { binding }) when the profile or its secrets are missing. */
-export function getSigner(env: Env, profile: BucketProfile): UploadSigner {
-	const keys = signerKeys(env, profile.signer);
-	if (typeof keys === "string")
+/**
+ * Signs with the S3 keys of the R2 API token in CF_R2_TOKEN: Access Key ID = the token's id, Secret
+ * Access Key = lowercase hex SHA-256 of the token value. Throws ApiError("signer_not_configured", …,
+ * { binding }) unless the token is set and Cloudflare accepts it.
+ */
+export async function getSigner(
+	ctx: Pick<Ctx, "env" | "cfg" | "log">,
+	profile: BucketProfile,
+): Promise<UploadSigner> {
+	const token = await verifyToken(
+		ctx.env,
+		"CF_R2_TOKEN",
+		ctx.cfg.accountId,
+		ctx.log,
+	);
+	if (token.status !== "ok")
 		throw new ApiError(
 			"signer_not_configured",
-			profile.signer
-				? `Uploads to ${profile.binding} are not possible: store the R2_SIGNER_${profile.signer}_ACCESS_KEY_ID and R2_SIGNER_${profile.signer}_SECRET_ACCESS_KEY secrets with wrangler secret put.`
-				: `Uploads to ${profile.binding} are not possible: create the R2 token on the Setup page and store it as the R2_SIGNER_DEFAULT_ACCESS_KEY_ID and R2_SIGNER_DEFAULT_SECRET_ACCESS_KEY secrets with wrangler secret put.`,
+			signerProblem(profile.binding, token.status),
 			{ binding: profile.binding },
 		);
-	const { accessKeyId, secretAccessKey } = keys;
+	const accessKeyId = token.id;
+	const digest = await crypto.subtle.digest(
+		"SHA-256",
+		new TextEncoder().encode(secret(ctx.env, "CF_R2_TOKEN")),
+	);
+	const secretAccessKey = [...new Uint8Array(digest)]
+		.map((b) => b.toString(16).padStart(2, "0"))
+		.join("");
 	const objectUrl = (key: string) =>
 		`${profile.s3Endpoint}/${profile.bucket}/${encodeKey(key)}`;
 	const presign = async (

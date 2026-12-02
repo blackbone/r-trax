@@ -54,6 +54,8 @@ const TrackPermission = z.object({
 	activate: z.boolean(),
 });
 
+const TokenStatus = z.enum(["missing", "rejected", "ok"]);
+
 export const MeDtoSchema = z
 	.object({
 		type: z.enum(["user", "service"]),
@@ -66,6 +68,15 @@ export const MeDtoSchema = z
 			partBytes: z.number(),
 			urlTtlSeconds: z.number(),
 		}),
+		setup: z
+			.object({
+				apiToken: TokenStatus,
+				r2Token: TokenStatus,
+			})
+			.openapi({
+				description:
+					"CF_API_TOKEN and CF_R2_TOKEN: not set, not accepted by Cloudflare (or Cloudflare did not answer), or set and accepted",
+			}),
 	})
 	.openapi("MeDto");
 export type MeDto = z.infer<typeof MeDtoSchema>;
@@ -95,7 +106,7 @@ export const BucketInfoSchema = z
 		bucket: z.string().nullable(),
 		jurisdiction: z.string().nullable(),
 		status: z.enum(["ok", "unmapped", "unbound"]),
-		signer: z.enum(["configured", "no_profile", "secret_missing"]),
+		signer: z.enum(["configured", "missing", "rejected"]),
 		publicOrigin: z.string().nullable(),
 		reasons: z.array(z.string()),
 		uploadAccess: z

@@ -13,7 +13,6 @@ describe("loadConfig", () => {
 			jurisdiction: "default",
 			identity: `${env.CF_ACCOUNT_ID}/default/example-web`,
 			s3Endpoint: `https://${env.CF_ACCOUNT_ID}.r2.cloudflarestorage.com`,
-			signer: "DEFAULT",
 			publicOrigin: "https://web-origin.test",
 		});
 		expect(cfg.buckets.R2_WEB_ALIAS.identity).toBe(cfg.buckets.R2_WEB.identity);
@@ -27,9 +26,11 @@ describe("loadConfig", () => {
 			...env,
 			UPLOAD_URLS_PER_REQUEST: "1000",
 			STEP_BUDGET: "8",
-			BUCKETS: '{"R2_X":{"bucket":"x","jurisdiction":"eu"}}',
+			// An old `signer` key is ignored, not an error.
+			BUCKETS: '{"R2_X":{"bucket":"x","jurisdiction":"eu","signer":"OLD"}}',
 		} as unknown as Env);
 		expect(cfg.upload.urlsPerRequest).toBe(23);
+		expect(cfg.buckets.R2_X).not.toHaveProperty("signer");
 		expect(cfg.buckets.R2_X.s3Endpoint).toBe(
 			`https://${env.CF_ACCOUNT_ID}.eu.r2.cloudflarestorage.com`,
 		);
@@ -61,8 +62,8 @@ describe("loadConfig", () => {
 			routeCacheSeconds(999),
 			routeCacheSeconds(-1),
 		]).toEqual([60, 60, 300, 0]);
-		expect(secret(env, "R2_SIGNER_DEFAULT_ACCESS_KEY_ID")).toBe("test");
-		expect(secret(env, "R2_SIGNER_NOPE_ACCESS_KEY_ID")).toBeUndefined();
+		expect(secret(env, "CF_R2_TOKEN")).toBe("test-r2-token");
+		expect(secret(env, "CF_NOPE")).toBeUndefined();
 	});
 });
 
