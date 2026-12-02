@@ -1,0 +1,27 @@
+# Run by hand (Actions → Sync from upstream → Run workflow) in a copy made by the Deploy to Cloudflare button.
+# Replaces every file with the upstream main branch, except wrangler.jsonc and .github/, and pushes one commit.
+# The push starts the Cloudflare build and deploy. Local changes to other files are overwritten.
+name: Sync from upstream
+
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+env:
+  UPSTREAM: https://github.com/blackbone/r-trax.git
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git fetch --no-tags "$UPSTREAM" main
+          git read-tree -u --reset FETCH_HEAD
+          # wrangler.jsonc holds this deployment's values; GITHUB_TOKEN may not push changes under .github/workflows.
+          git restore --source=HEAD --staged --worktree -- wrangler.jsonc .github
+          if git diff --cached --quiet; then echo "Already up to date."; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Sync with upstream $(git rev-parse --short FETCH_HEAD)"
+          git push
