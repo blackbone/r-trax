@@ -239,7 +239,11 @@ describe("admin on workers.dev and missing configuration", () => {
 		passThroughOnException: () => {},
 		props: {},
 	} as unknown as ExecutionContext;
-	const fetchWith = (vars: Partial<Cloudflare.Env>, path: string, token?: string) =>
+	const fetchWith = (
+		vars: Partial<Cloudflare.Env>,
+		path: string,
+		token?: string,
+	) =>
 		worker.fetch(
 			new Request(`https://${WD}${path}`, {
 				headers: token ? { "Cf-Access-Jwt-Assertion": token } : {},
