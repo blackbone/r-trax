@@ -28,6 +28,16 @@ For every admin request the Worker itself verifies the Access token; it does not
 
 ## Create the Access application
 
+### On the workers.dev address (default)
+
+After the first deploy open the Worker in the dashboard: **Settings → Domains & Routes**, and turn on **Cloudflare Access** for `workers.dev`. Cloudflare creates the Access application for `r-trax.<subdomain>.workers.dev` and shows its AUD tag.
+
+1. Copy the AUD tag.
+2. In Zero Trust, Access, Applications, open the application Cloudflare created and make its Allow policy include only the people who may open the admin page. Start with your own address alone. Add a Service Auth policy if you use CI (step 3 below).
+3. In the Worker, **Settings → Variables and Secrets**, add the text variable `ACCESS_AUD` with the tag and deploy. `wrangler.jsonc` has `keep_vars: true`, so deploys from the repository keep this variable.
+
+### On ADMIN_HOSTNAME, or by hand
+
 Dashboard: Zero Trust, Access controls, Applications, Add an application, Self-hosted. Menu names change between dashboard versions; the settings below are what matters.
 
 1. **Application domain:** `r-trax.<subdomain>.workers.dev` (or your `ADMIN_HOSTNAME`, if you set one), no path.
@@ -35,7 +45,7 @@ Dashboard: Zero Trust, Access controls, Applications, Add an application, Self-h
 3. **Policy 2, action Service Auth** (only if you use CI): include the service token (see below). A Service Auth policy must have the action Service Auth; an Allow policy does not accept a service token.
 4. Save, then open the application's settings and copy the **Audience tag (AUD)**. The AUD does not change unless you delete and recreate the application; if you recreate it, update `ACCESS_AUD` and deploy again.
 5. Your **team domain** is `https://<team>.cloudflareaccess.com`.
-6. Put both values into `wrangler.jsonc`:
+6. Put both values into `vars` in `wrangler.jsonc`, or `ACCESS_AUD` into the Worker's dashboard variables:
 
 ```jsonc
 "ACCESS_TEAM_DOMAIN": "https://<team>.cloudflareaccess.com",

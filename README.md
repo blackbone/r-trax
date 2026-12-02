@@ -58,10 +58,12 @@ Follow the Quickstart and First publish on a test zone first and compare with [d
 
 ## Quickstart
 
-1. Create a self-hosted Access application for `r-trax.<subdomain>.workers.dev` (your account subdomain is on the dashboard's Workers & Pages overview), with one Allow policy that includes only your own email. Note its AUD tag and your team domain `https://<team>.cloudflareaccess.com`. [docs/access.md](docs/access.md#create-the-access-application)
-2. Press **Deploy to Cloudflare** above. It creates the Worker and the D1 database, applies the migrations and deploys.
-3. On the setup screen fill the two fields `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`. Nothing else is asked.
+1. Press **Deploy to Cloudflare** above and fill the one field, `ACCESS_TEAM_DOMAIN`: your team domain `https://<team>.cloudflareaccess.com` (**Zero Trust → Settings**). The button creates the Worker and the D1 database, applies the migrations and deploys.
+2. In the dashboard open the Worker, **Settings → Domains & Routes**, and turn on **Cloudflare Access** for `workers.dev`. Copy the AUD tag it shows, and check that the Access application's policy allows only your own email. [docs/access.md](docs/access.md#create-the-access-application)
+3. In the same Worker, **Settings → Variables and Secrets**, add the text variable `ACCESS_AUD` with that tag and deploy.
 4. Open `https://r-trax.<subdomain>.workers.dev` and sign in through Access. You become the administrator.
+
+Until step 3 the admin answers `503` with these instructions.
 
 Done: the admin UI runs. It has no bucket yet, so nothing can be published. To store files, upload, create routes or change any default, continue with **[Advanced setup](docs/advanced.md)**: R2 buckets, upload signing, CORS, the Cloudflare API token, a custom admin hostname and tuning. Installing without the button: [docs/install.md](docs/install.md#install-by-hand).
 

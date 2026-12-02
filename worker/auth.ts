@@ -135,12 +135,24 @@ export function assertAccessConfigured(cfg: Config): void {
 		...(cfg.accessTeamDomain ? [] : ["ACCESS_TEAM_DOMAIN"]),
 		...(cfg.accessAud ? [] : ["ACCESS_AUD"]),
 	];
-	if (missing.length > 0)
-		throw new ApiError(
-			"setup_incomplete",
-			`Cloudflare Access is not configured: set ${missing.join(" and ")} in wrangler.jsonc and deploy again.`,
-			{ missing },
-		);
+	if (missing.length === 0) return;
+	const steps = [
+		...(cfg.accessTeamDomain
+			? []
+			: [
+					"Set ACCESS_TEAM_DOMAIN to https://<team>.cloudflareaccess.com (Zero Trust > Settings).",
+				]),
+		...(cfg.accessAud
+			? []
+			: [
+					"Set ACCESS_AUD: in the Cloudflare dashboard open this Worker > Settings > Domains & Routes, turn on Cloudflare Access for workers.dev (or protect ADMIN_HOSTNAME with an Access application), copy the AUD tag and add it as the variable ACCESS_AUD under Settings > Variables and Secrets.",
+				]),
+	];
+	throw new ApiError(
+		"setup_incomplete",
+		`Cloudflare Access is not configured. ${steps.join(" ")}`,
+		{ missing },
+	);
 }
 
 /** §6.2. Throws unauthenticated | user_not_registered | setup_incomplete. */

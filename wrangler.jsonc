@@ -28,10 +28,11 @@
 		}
 	],
 
+	// Keep variables added in the dashboard (ACCESS_AUD) when a later deploy runs.
+	"keep_vars": true,
 	"vars": {
 		// https://<team>.cloudflareaccess.com. Empty: admin and API refuse every request.
-		"ACCESS_TEAM_DOMAIN": "",
-		// AUD tag of the Access application protecting the admin hostname.
-		"ACCESS_AUD": ""
+		"ACCESS_TEAM_DOMAIN": ""
+		// ACCESS_AUD is added after the first deploy: see docs/access.md.
 	}
 }

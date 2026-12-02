@@ -116,7 +116,7 @@ Everything is in `wrangler.jsonc`. After a change run `npm run deploy` (or, afte
 
 ### Vars
 
-`ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` are in the shipped `wrangler.jsonc`. The others are not; add them to `vars` when you need them. Defaults are in `worker/env.ts`.
+`ACCESS_TEAM_DOMAIN` is in the shipped `wrangler.jsonc`; `ACCESS_AUD` is added as a dashboard variable after the first deploy (`keep_vars: true` keeps it). The others are not in the file; add them to `vars` when you need them. Defaults are in `worker/env.ts`.
 
 | Var                  | Default  | Purpose and what happens without it                                                                                                                                                                                                                |
 | -------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

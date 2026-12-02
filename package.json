@@ -51,10 +51,7 @@
 				"description": "D1 database for tracks, versions, users and history. Created for you; the schema is applied by `npm run deploy`."
 			},
 			"ACCESS_TEAM_DOMAIN": {
-				"description": "Your Cloudflare Access team domain, `https://<team>.cloudflareaccess.com` (**Zero Trust → Settings**). Until it and `ACCESS_AUD` are set, the admin UI and API refuse every request."
-			},
-			"ACCESS_AUD": {
-				"description": "Application Audience (AUD) tag of the Access application that protects the Worker's `<worker name>.<your subdomain>.workers.dev` address. See [docs/access.md](https://github.com/blackbone/r-trax/blob/main/docs/access.md). R2 buckets, upload signing and the rest are optional: [docs/advanced.md](https://github.com/blackbone/r-trax/blob/main/docs/advanced.md)."
+				"description": "Your Cloudflare Access team domain, `https://<team>.cloudflareaccess.com` (**Zero Trust → Settings**). After the deploy, turn on Cloudflare Access for the Worker's workers.dev address and add its AUD tag as the variable `ACCESS_AUD`: [docs/access.md](https://github.com/blackbone/r-trax/blob/main/docs/access.md). Until then the admin UI and API refuse every request. R2 buckets and the rest are optional: [docs/advanced.md](https://github.com/blackbone/r-trax/blob/main/docs/advanced.md)."
 			}
 		}
 	}

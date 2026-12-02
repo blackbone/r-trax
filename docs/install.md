@@ -31,10 +31,10 @@ This page installs r-trax on your own Cloudflare account on the Workers Free pla
 
 ## Install with the Deploy to Cloudflare button
 
-1. Create the Access application for `r-trax.<subdomain>.workers.dev` ([access.md](./access.md#create-the-access-application)); your account subdomain is shown on the dashboard's Workers & Pages overview. Note its AUD tag and your team domain.
-2. Press **Deploy to Cloudflare** in the [README](../README.md). Cloudflare copies the repository to your GitHub or GitLab account, creates the D1 database `r-trax`, builds the project and runs `npm run deploy`, which applies the D1 migrations and deploys the Worker.
-3. On the setup screen enter `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`. No secret and no bucket is asked for. If you change the Worker name, add `WORKER_NAME` later ([advanced.md](./advanced.md#worker-name)).
-4. Continue with [Sign in](#sign-in). If you left the Access fields empty, the admin answers `503` with a setup message until you set them in `wrangler.jsonc` in the repository the button created and push.
+1. Press **Deploy to Cloudflare** in the [README](../README.md). Cloudflare copies the repository to your GitHub or GitLab account, creates the D1 database `r-trax`, builds the project and runs `npm run deploy`, which applies the D1 migrations and deploys the Worker.
+2. On the setup screen enter `ACCESS_TEAM_DOMAIN`. No secret and no bucket is asked for. If you change the Worker name, add `WORKER_NAME` later ([advanced.md](./advanced.md#worker-name)).
+3. Turn on Access for the Worker's workers.dev address and add `ACCESS_AUD` as a dashboard variable ([access.md](./access.md#create-the-access-application)). `wrangler.jsonc` has `keep_vars: true`, so later deploys from the repository keep it. Until it is set the admin answers `503` with a setup message.
+4. Continue with [Sign in](#sign-in).
 
 ## Install by hand
 
