@@ -1,15 +1,15 @@
 /**
- * r-trax Worker configuration: everything a deploy needs and nothing more.
- * The Deploy to Cloudflare button creates the D1 database and the R2 bucket and asks for every
- * value in "vars" and for the secrets listed in .dev.vars.example. Settings not listed here have
- * defaults in worker/env.ts. https://developers.cloudflare.com/workers/wrangler/configuration/
+ * r-trax Worker configuration: the minimum for the Worker to start and show its admin UI.
+ * The Deploy to Cloudflare button creates the D1 database and asks only for the two Access values.
+ * R2 buckets, upload signing, a custom admin hostname and tuning are optional: see
+ * docs/advanced.md. https://developers.cloudflare.com/workers/wrangler/configuration/
  */
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "r-trax",
 	"main": "worker/index.ts",
 	"compatibility_date": "2026-11-30",
-	// The admin UI runs on https://<name>.<account subdomain>.workers.dev (set ADMIN_HOSTNAME to it).
+	// The admin UI runs on https://<name>.<account subdomain>.workers.dev.
 	"workers_dev": true,
 	"preview_urls": false,
 
@@ -27,20 +27,11 @@
 			"migrations_dir": "migrations"
 		}
 	],
-	"r2_buckets": [{ "binding": "R2", "bucket_name": "r-trax-files" }],
 
 	"vars": {
-		// Hostname of the admin UI and API, e.g. r-trax.<subdomain>.workers.dev. Empty: no admin.
-		"ADMIN_HOSTNAME": "",
 		// https://<team>.cloudflareaccess.com. Empty: admin and API refuse every request.
 		"ACCESS_TEAM_DOMAIN": "",
-		// AUD tag of the Access application protecting ADMIN_HOSTNAME.
-		"ACCESS_AUD": "",
-		// Cloudflare account id: R2 S3 endpoint for presigned uploads.
-		"CF_ACCOUNT_ID": "",
-		// Must equal "name"; the Worker cannot learn it at runtime.
-		"WORKER_NAME": "r-trax",
-		// R2 binding -> bucket name ("bucket" must equal r2_buckets[0].bucket_name).
-		"BUCKETS": { "R2": { "bucket": "r-trax-files", "signer": "DEFAULT" } }
+		// AUD tag of the Access application protecting the admin hostname.
+		"ACCESS_AUD": ""
 	}
 }

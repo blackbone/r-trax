@@ -30,7 +30,7 @@ Sign-in is only through Cloudflare Access. The first person who passes Access wh
 
 ## Status
 
-Version 1. The code is finished and the local test suite passes (53 files, 738 tests, `npm test`). The suite runs the Worker in the Workers runtime with local D1 and R2 and fakes for the Cloudflare API, Access and the R2 S3 endpoint.
+Version 1. The code is finished and the local test suite passes (54 files, 745 tests, `npm test`). The suite runs the Worker in the Workers runtime with local D1 and R2 and fakes for the Cloudflare API, Access and the R2 S3 endpoint.
 
 **Verified on live Cloudflare:** presigned single PUT and multipart upload against a real R2 bucket (no overwrite, signed `Content-Type` and `Content-Length`, tamper and expiry rejection). This was done by a script that talks to R2 directly, not through a deployed r-trax.
 
@@ -40,7 +40,7 @@ Version 1. The code is finished and the local test suite passes (53 files, 738 t
 - Cloudflare Access end to end, including service tokens.
 - Browser upload with a bucket CORS rule configured.
 - CPU time on Workers Free.
-- The whole Quickstart below, including the Deploy to Cloudflare button: it has not been run on a fresh account.
+- The whole Quickstart and First publish below, including the Deploy to Cloudflare button: they have not been run on a fresh account.
 
 Known gaps:
 
@@ -48,82 +48,39 @@ Known gaps:
 - Two concurrent renames of one track both succeed; the last one wins.
 - There are no checksums (existence and size are verified), no caching in Worker mode, and files of aborted versions are not deleted.
 
-Follow the Quickstart on a test zone first and compare with [docs/verification.md](docs/verification.md), which lists every claim, its evidence and a manual check for each.
+Follow the Quickstart and First publish on a test zone first and compare with [docs/verification.md](docs/verification.md), which lists every claim, its evidence and a manual check for each.
 
 ## What you need
 
-- A Cloudflare account with R2 enabled.
+- A Cloudflare account.
 - A Zero Trust organisation for Access. The free plan asks for payment details when you create it.
-- For public hostnames of your tracks: one zone (domain) on Cloudflare in that account. The admin runs on the Worker's workers.dev address.
-- Snippet mode only: a zone on a paid plan (Pro or higher). Worker mode works on Free.
-- Install by hand only: Node.js 22.12 or later, and `git`.
+- Later, to publish: R2 enabled on the account, and one zone (domain) on Cloudflare for the public hostnames of your tracks. Snippet mode only: a zone on a paid plan (Pro or higher); Worker mode works on Free.
 
-## Quickstart (Workers Free, Worker mode)
+## Quickstart
 
-Goal: two versions published, switched and rolled back, on a clean account, without editing code. Example names: admin hostname `r-trax.<subdomain>.workers.dev`, public hostname `cdn.example.org`, bucket `r-trax-files`. Each step links to the page with the detail.
+1. Create a self-hosted Access application for `r-trax.<subdomain>.workers.dev` (your account subdomain is on the dashboard's Workers & Pages overview), with one Allow policy that includes only your own email. Note its AUD tag and your team domain `https://<team>.cloudflareaccess.com`. [docs/access.md](docs/access.md#create-the-access-application)
+2. Press **Deploy to Cloudflare** above. It creates the Worker and the D1 database, applies the migrations and deploys.
+3. On the setup screen fill the two fields `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`. Nothing else is asked.
+4. Open `https://r-trax.<subdomain>.workers.dev` and sign in through Access. You become the administrator.
 
-1. Create R2 signing credentials: dashboard, R2, Manage API tokens, permission **Object Read & Write**. Keep the Access Key ID and the Secret Access Key. [docs/cloudflare-token.md](docs/cloudflare-token.md#r2-signing-credentials)
+Done: the admin UI runs. It has no bucket yet, so nothing can be published. To store files, upload, create routes or change any default, continue with **[Advanced setup](docs/advanced.md)**: R2 buckets, upload signing, CORS, the Cloudflare API token, a custom admin hostname and tuning. Installing without the button: [docs/install.md](docs/install.md#install-by-hand).
 
-2. Deploy, either way. [docs/install.md](docs/install.md)
-   - **Button:** press **Deploy to Cloudflare** above. It creates the D1 database and the R2 bucket, applies the migrations and deploys. Enter your account id and the two R2 secrets; leave the Access values empty for now.
-   - **By hand:**
+## First publish
 
-     ```sh
-     git clone <repository-url> r-trax && cd r-trax
-     npm ci
-     npx wrangler login
-     npx wrangler d1 create r-trax
-     npx wrangler secret put R2_SIGNER_DEFAULT_ACCESS_KEY_ID
-     npx wrangler secret put R2_SIGNER_DEFAULT_SECRET_ACCESS_KEY
-     npm run deploy
-     ```
+After [R2 buckets](docs/advanced.md#r2-buckets), [upload signing](docs/advanced.md#upload-signing), [CORS](docs/advanced.md#cors) and the [Cloudflare API token](docs/advanced.md#cloudflare-api-token) are set up, Setup shows the bucket `ok`, signing `configured` and your zone with Worker mode `available`. Example names: public hostname `cdn.example.org`, bucket binding `R2`.
 
-3. Create the Access application for `r-trax.<subdomain>.workers.dev` (self-hosted, no path, one Allow policy with only your own email). Note its AUD tag and your team domain `https://<team>.cloudflareaccess.com`. [docs/access.md](docs/access.md#create-the-access-application)
-
-4. Set `vars` in `wrangler.jsonc` (after a button deploy: in the repository it created), then push or run `npm run deploy`. Until these are set the Worker answers only with a setup message. [docs/cloudflare-token.md](docs/cloudflare-token.md#vars)
-
-   | Var                  | Set to                                |
-   | -------------------- | ------------------------------------- |
-   | `ADMIN_HOSTNAME`     | `r-trax.<subdomain>.workers.dev`      |
-   | `ACCESS_TEAM_DOMAIN` | `https://<team>.cloudflareaccess.com` |
-   | `ACCESS_AUD`         | the AUD tag from step 3               |
-   | `CF_ACCOUNT_ID`      | your account id                       |
-
-5. Open `https://r-trax.<subdomain>.workers.dev` and sign in through Access with the email from step 3. You become the administrator. Open **Setup**: the bucket shows `ok`, signing `configured`.
-
-6. Create the Cloudflare API token with the pre-filled link. It selects Zone Read, DNS Read and Workers Routes Edit; restrict **Zone Resources** to your zone. Store it and press **Refresh** in Setup: the zone is listed, Worker mode `available`. [docs/cloudflare-token.md](docs/cloudflare-token.md#create-the-token)
-
-   ```text
-   https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22workers_routes%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=*&zoneId=all&name=r-trax
-   ```
-
-   ```sh
-   npx wrangler secret put CF_API_TOKEN
-   ```
-
-7. Allow browser uploads. Put `https://r-trax.<subdomain>.workers.dev` into `examples/r2-cors.json` as the allowed origin, then apply it. [docs/r2-cors.md](docs/r2-cors.md)
-
-   ```sh
-   npx wrangler r2 bucket cors set r-trax-files --file examples/r2-cors.json
-   ```
-
-8. Add a proxied DNS record for `cdn.example.org` in the zone (a placeholder is enough if nothing is behind it). r-trax never creates DNS records. [docs/install.md](docs/install.md#prepare-the-public-hostname)
-
-9. Create the first track: **New track** with bucket `R2`, prefix `site/prod/`, pointer file `release`, your zone, hostname `cdn.example.org`, mount `/site/`, mode Worker, index file `index.html`. Press **Check**, then **Create track**. The route can take up to about a minute to answer.
-
-10. Publish version 1: on the track, **New version**, choose the folder `examples/sample/v1`, **Start upload**, then **Finalize**. Open the version's link to check it before it is live.
-
-11. **Activate** version 1, then open `https://cdn.example.org/site/`.
-
-12. Publish `examples/sample/v2` the same way and activate it. The stable URL changes at once. Press **Roll back** on version 1: the stable URL returns to version 1, and the version 2 link keeps working throughout.
-
-13. A second track, no code changes: prefix `config/prod/`, pointer file `current.txt`, same bucket and hostname, mount `/config/`, no index file. Publish `examples/sample/config`, activate it and open `https://cdn.example.org/config/shop.json`.
+1. Add a proxied DNS record for `cdn.example.org` in the zone (a placeholder is enough if nothing is behind it). r-trax never creates DNS records. [docs/install.md](docs/install.md#prepare-the-public-hostname)
+2. Create the first track: **New track** with bucket `R2`, prefix `site/prod/`, pointer file `release`, your zone, hostname `cdn.example.org`, mount `/site/`, mode Worker, index file `index.html`. Press **Check**, then **Create track**. The route can take up to about a minute to answer.
+3. Publish version 1: on the track, **New version**, choose the folder `examples/sample/v1`, **Start upload**, then **Finalize**. Open the version's link to check it before it is live.
+4. **Activate** version 1, then open `https://cdn.example.org/site/`.
+5. Publish `examples/sample/v2` the same way and activate it. The stable URL changes at once. Press **Roll back** on version 1: the stable URL returns to version 1, and the version 2 link keeps working throughout.
+6. A second track, no code changes: prefix `config/prod/`, pointer file `current.txt`, same bucket and hostname, mount `/config/`, no index file. Publish `examples/sample/config`, activate it and open `https://cdn.example.org/config/shop.json`.
 
 The same flow works from a script or CI with an Access service token: [docs/publishing.md](docs/publishing.md), [docs/ci.md](docs/ci.md) and `examples/publish.sh`.
 
 ## Next steps
 
-- Add a second bucket: [docs/install.md](docs/install.md#adding-a-second-bucket)
+- Add more buckets: [docs/advanced.md](docs/advanced.md#more-buckets)
 - Add a paid zone with Snippets: [docs/install.md](docs/install.md#adding-a-paid-zone-with-snippets)
 - Publish from CI: [docs/ci.md](docs/ci.md#github-actions)
 
@@ -132,7 +89,8 @@ The same flow works from a script or CI with an Access service token: [docs/publ
 | Page                                                 | Contents                                                                                   |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | [docs/concepts.md](docs/concepts.md)                 | Tracks, versions, pointer, file path and version id rules, conflicts                       |
-| [docs/install.md](docs/install.md)                   | Button and manual install, second bucket, paid zone with Snippets, security checklist      |
+| [docs/install.md](docs/install.md)                   | Button and manual install, paid zone with Snippets, security checklist                     |
+| [docs/advanced.md](docs/advanced.md)                 | Optional setup: R2 buckets, upload signing, CORS, API token, admin hostname, tuning        |
 | [docs/access.md](docs/access.md)                     | Access application, first administrator, users and permissions, service tokens             |
 | [docs/cloudflare-token.md](docs/cloudflare-token.md) | API token, R2 signing credentials, every variable and secret                               |
 | [docs/r2-cors.md](docs/r2-cors.md)                   | CORS rule for browser uploads                                                              |
@@ -149,7 +107,6 @@ The same flow works from a script or CI with an Access service token: [docs/publ
 
 ```sh
 npm ci
-cp .dev.vars.example .dev.vars
 npm run db:migrate:local
 npm run db:seed:local
 npm run dev

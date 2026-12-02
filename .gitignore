@@ -1,6 +1,5 @@
-# Secrets: never commit. Only the example file is tracked.
+# Secrets: never commit. The template is in docs/development.md.
 .dev.vars*
-!.dev.vars.example
 .env*
 !.env.example
 

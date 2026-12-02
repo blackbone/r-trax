@@ -37,8 +37,8 @@ migrations/0001_init.sql D1 schema
 examples/                dev-seed.sql, publish.sh, r2-cors.json, sample/ content
 test/                    Vitest suites (see Tests)
 docs/                    documentation; openapi.json is generated
-wrangler.jsonc           Worker configuration (no account values; used by the Deploy to Cloudflare button)
-.dev.vars.example        template for the required secrets
+wrangler.jsonc           minimal Worker configuration (no account values, no bucket; used by the
+                         Deploy to Cloudflare button)
 ```
 
 ## Scripts
@@ -62,19 +62,35 @@ wrangler.jsonc           Worker configuration (no account values; used by the De
 
 ```sh
 npm ci
-cp .dev.vars.example .dev.vars
 npm run db:migrate:local
 npm run db:seed:local
 npm run dev
 ```
 
-Open `http://localhost:5173`.
+Open `http://localhost:5173`. The admin UI runs without a `.dev.vars` file and without a bucket; Setup then shows that no bucket and no token are configured.
 
-- `.dev.vars` holds dummy values in the template. It is gitignored; never commit it and never put real credentials into the example file.
+### Local variables and secrets
+
+To work with a bucket locally, add the binding to `wrangler.jsonc` as in [advanced.md](./advanced.md#r2-buckets) (`r2_buckets` entry with binding `R2` and bucket `r-trax-files`; do not commit it) and create a `.dev.vars` file next to it. It is gitignored; never commit it and never put real credentials into this template:
+
+```sh
+# Bucket map for the local R2 binding (JSON, same shape as in wrangler.jsonc).
+BUCKETS={"R2":{"bucket":"r-trax-files","signer":"DEFAULT"}}
+# Dummy R2 signing credentials (production: `npx wrangler secret put`).
+R2_SIGNER_DEFAULT_ACCESS_KEY_ID=dummy-access-key-id
+R2_SIGNER_DEFAULT_SECRET_ACCESS_KEY=dummy-secret-access-key
+# Optional: Cloudflare API token for zones, routes and snippets (production: secret).
+# CF_API_TOKEN=
+# Optional local overrides of vars; see advanced.md#tuning for every name and default.
+# CF_ACCOUNT_ID=
+# ADMIN_HOSTNAME=
+# ROUTE_CACHE_SECONDS=0
+```
+
 - Local D1 and R2 are emulated and kept under `.wrangler/` (gitignored). Delete that folder to start clean.
 - **Dev identity.** In `npm run dev`, a request to a loopback hostname (`localhost`, `127.0.0.1`, `[::1]`) is signed in as `dev@example.org`, an administrator, with no Access login. The flag exists only in the Vite dev server and under Vitest: `vite build` removes it, and no variable, header or setting can switch it on in a deployed Worker. In production the Worker verifies the Cloudflare Access token itself.
 - **Seed data.** `examples/dev-seed.sql` creates one Worker-mode track `website` (prefix `website/`, hostname `cdn.localhost`, route status `accepted`), two ready versions, one version in `uploading`, a non-admin user `editor@example.org` with read and upload permission on `website`, and some history. It is safe to run twice. It writes D1 rows only: no objects, so nothing is served until you put objects into local R2 and activate one. The comments in the file give the `wrangler r2 object put ... --local` commands using `examples/sample/v1` and `v2`.
-- The seed records the bucket identity `/default/r-trax-files` (empty `CF_ACCOUNT_ID`, the bucket from `wrangler.jsonc`). If you override `CF_ACCOUNT_ID` or `BUCKETS` in `.dev.vars`, the identity no longer matches and the API answers `bucket_mismatch`; edit the seed to match.
+- The seed records the bucket identity `/default/r-trax-files` (empty `CF_ACCOUNT_ID`, binding `R2` mapped to `r-trax-files` as in the template above). With another `CF_ACCOUNT_ID` or `BUCKETS`, the identity no longer matches and the API answers `bucket_mismatch`; edit the seed to match. Without a local bucket the seeded track shows as `unmapped`.
 - **Reaching a public hostname locally.** The seed comments suggest `http://cdn.localhost:5173/` after activating a version, because `*.localhost` resolves to loopback in most browsers and the Worker dispatches by hostname. This has not been verified; if it does not work for you, request it with a `Host` header instead.
 - To exercise the API as a service principal, send a request to `localhost` with no credentials (you are the dev admin): `RTRAX=http://localhost:5173/api/v1 sh examples/publish.sh website examples/sample/v1`. Uploading needs the S3 endpoint, which the local emulator lacks (see below), so this stops at the first PUT.
 
@@ -88,7 +104,7 @@ Open `http://localhost:5173`.
 
 ## Tests
 
-`npm test` runs 53 files with 738 tests in Vitest, inside the workerd runtime through `@cloudflare/vitest-plugin`. They need no network and no Cloudflare account. `vitest.config.ts` does not read `wrangler.jsonc`: it binds its own in-memory R2 buckets (`R2_WEB`, `R2_CONFIG`, `R2_WEB_ALIAS`), a D1 database with the migrations applied, dummy secrets and small numbers (6 MiB single-PUT threshold, 5 MiB parts, 5 URLs per request, `STEP_BUDGET` 12, `ROUTE_CACHE_SECONDS` 0) so that batching, multipart and multi-step operations happen with small data. The static-assets binding is a stub that answers the SPA shell.
+`npm test` runs 54 files with 745 tests in Vitest, inside the workerd runtime through `@cloudflare/vitest-plugin`. They need no network and no Cloudflare account. `vitest.config.ts` does not read `wrangler.jsonc`: it binds its own in-memory R2 buckets (`R2_WEB`, `R2_CONFIG`, `R2_WEB_ALIAS`), a D1 database with the migrations applied, dummy secrets and small numbers (6 MiB single-PUT threshold, 5 MiB parts, 5 URLs per request, `STEP_BUDGET` 12, `ROUTE_CACHE_SECONDS` 0) so that batching, multipart and multi-step operations happen with small data. The static-assets binding is a stub that answers the SPA shell.
 
 ```text
 test/
@@ -172,4 +188,5 @@ The project was built in this order, and the repository history follows it: serv
 - [verification.md](./verification.md): what is verified and how
 - [operations.md](./operations.md): running an installation
 - [api.md](./api.md): the HTTP API
+- [advanced.md](./advanced.md): optional setup
 - [cloudflare-token.md](./cloudflare-token.md#configuration-reference): configuration reference

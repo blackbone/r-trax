@@ -421,3 +421,7 @@ export function ErrorBox(p: {
 		</div>
 	);
 }
+
+/** Where the owner learns to bind an R2 bucket (none is bound after the Deploy button). */
+export const ADVANCED_BUCKETS =
+	"https://github.com/blackbone/r-trax/blob/main/docs/advanced.md#r2-buckets";

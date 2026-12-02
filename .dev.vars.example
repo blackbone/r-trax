@@ -1,4 +1,0 @@
-# R2 S3 access key id of an R2 API token with Object Read & Write (production: `npx wrangler secret put`).
-R2_SIGNER_DEFAULT_ACCESS_KEY_ID=dummy-access-key-id
-# Matching R2 S3 secret access key.
-R2_SIGNER_DEFAULT_SECRET_ACCESS_KEY=dummy-secret-access-key

@@ -94,6 +94,16 @@ export function secret(env: Env, name: string): string | undefined {
 	return typeof v === "string" && v !== "" ? v : undefined;
 }
 
+/**
+ * The admin UI and API hostname test. ADMIN_HOSTNAME set: only that hostname. Empty: the Worker's
+ * own *.workers.dev hostname. Either way every admin request still needs a verified Access JWT.
+ */
+export function isAdminHostname(host: string, adminHostname: string): boolean {
+	return adminHostname !== ""
+		? host === adminHostname
+		: host.endsWith(".workers.dev");
+}
+
 /** ROUTE_CACHE_SECONDS: clamped to 0..300, non-numeric → 60 (also parsed by delivery without loadConfig). */
 export function routeCacheSeconds(raw: unknown): number {
 	const n = Number(raw ?? 60);
@@ -130,7 +140,8 @@ const Vars = z.object({
 	ACCESS_TEAM_DOMAIN: str,
 	ACCESS_AUD: str,
 	CF_ACCOUNT_ID: str,
-	WORKER_NAME: str,
+	// Must equal the deployed Worker name (wrangler.jsonc "name"); the Worker cannot learn it.
+	WORKER_NAME: z.string().default("r-trax"),
 	BUCKETS: z.preprocess(
 		(v) => (typeof v === "string" ? JSON.parse(v) : (v ?? {})),
 		z.record(z.string(), BucketEntry),

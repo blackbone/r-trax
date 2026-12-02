@@ -390,7 +390,7 @@ If Cloudflare ignores these options inside snippets, the origin zone's own rules
 
 ## Hostnames r-trax never serves
 
-A track cannot be created on the admin hostname or on the hostname of any bucket's `publicOrigin`. The workers.dev address is the admin hostname once `ADMIN_HOSTNAME` names it; while `ADMIN_HOSTNAME` is empty it answers `503` with a setup message. Preview URLs are disabled. Any other hostname that is not the admin hostname falls to public delivery, which answers `404` when no track matches.
+A track cannot be created on the admin hostname or on the hostname of any bucket's `publicOrigin`. While `ADMIN_HOSTNAME` is empty, every `*.workers.dev` hostname of the Worker is the admin hostname; once it is set, only that hostname is, and the workers.dev address goes to public delivery. Preview URLs are disabled. Any other hostname that is not the admin hostname falls to public delivery, which answers `404` when no track matches.
 
 There is no exclusion list in v1. To keep a sub-path of a track's mount away from r-trax:
 

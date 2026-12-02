@@ -12,7 +12,7 @@ This page covers who can reach r-trax and what they may do: the Cloudflare Acces
 | Service token | Two headers `CF-Access-Client-Id` and `CF-Access-Client-Secret`; the Access token has a client id and no email | Acts as an administrator, identified by the client id. See [Service tokens](#service-tokens).                                                                                                 |
 | Public reader | Plain `GET` or `HEAD` on a public hostname                                                                     | No login. Never reaches the admin API.                                                                                                                                                        |
 
-The admin UI, the admin API (`/api/v1/...`) and the static admin files exist only on `ADMIN_HOSTNAME`. Every other hostname goes to public delivery.
+The admin UI, the admin API (`/api/v1/...`) and the static admin files exist only on the admin hostname: the Worker's own `*.workers.dev` address, or `ADMIN_HOSTNAME` when it is set ([advanced.md](./advanced.md#custom-admin-hostname)). Every other hostname goes to public delivery.
 
 ## How the Worker checks a request
 
@@ -30,7 +30,7 @@ For every admin request the Worker itself verifies the Access token; it does not
 
 Dashboard: Zero Trust, Access controls, Applications, Add an application, Self-hosted. Menu names change between dashboard versions; the settings below are what matters.
 
-1. **Application domain:** `r-trax.<subdomain>.workers.dev` (your `ADMIN_HOSTNAME`), no path.
+1. **Application domain:** `r-trax.<subdomain>.workers.dev` (or your `ADMIN_HOSTNAME`, if you set one), no path.
 2. **Policy 1, action Allow:** include only the email addresses of the people who may open the admin page. Start with your own address alone.
 3. **Policy 2, action Service Auth** (only if you use CI): include the service token (see below). A Service Auth policy must have the action Service Auth; an Allow policy does not accept a service token.
 4. Save, then open the application's settings and copy the **Audience tag (AUD)**. The AUD does not change unless you delete and recreate the application; if you recreate it, update `ACCESS_AUD` and deploy again.
@@ -48,7 +48,7 @@ Do not:
 - Add a Bypass policy to the admin application. Bypass switches Access off for the matched requests.
 - Create an application on a wildcard or on a hostname that a track uses.
 
-Until `ADMIN_HOSTNAME`, `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` are all set, the admin page and API refuse every request with a setup message (`503`); they never open without a verified Access token. `preview_urls` stays `false`.
+Until `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` are both set, the admin page and API refuse every request with a setup message (`503`); they never open without a verified Access token. `preview_urls` stays `false`.
 
 Two more facts to know:
 

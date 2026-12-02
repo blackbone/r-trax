@@ -9,7 +9,7 @@ import {
 	type ZoneDto,
 	type ZonesResponse,
 } from "../api";
-import { ErrorBox, fmtBytes, Pending, useLoad } from "../ui";
+import { ADVANCED_BUCKETS, ErrorBox, fmtBytes, Pending, useLoad } from "../ui";
 
 // Addendum A3: the owner creates the token in the dashboard and stores it as a Worker secret.
 const TOKEN_URL = `https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=${encodeURIComponent(
@@ -183,9 +183,13 @@ export default function Setup({ me }: { me: MeDto }) {
 				<Pending state={buckets} />
 			) : buckets.data.items.length === 0 ? (
 				<p>
-					No R2 bucket is bound to this Worker. Add <code>r2_buckets</code> and{" "}
-					<code>BUCKETS</code> entries in <code>wrangler.jsonc</code> and
-					deploy.
+					No R2 bucket is bound to this Worker yet. Add <code>r2_buckets</code>{" "}
+					and <code>BUCKETS</code> entries in <code>wrangler.jsonc</code> and
+					deploy again: see{" "}
+					<a href={ADVANCED_BUCKETS} target="_blank" rel="noreferrer">
+						Advanced setup → R2 buckets
+					</a>
+					.
 				</p>
 			) : (
 				<div className="scroll">

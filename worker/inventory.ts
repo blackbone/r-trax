@@ -21,7 +21,7 @@ import {
 	toApiError,
 } from "./cloudflare";
 import { now, one, run } from "./db";
-import { type Config, type Ctx, LIMITS } from "./env";
+import { type Config, type Ctx, isAdminHostname, LIMITS } from "./env";
 import { ApiError } from "./errors";
 import { Budget, BudgetExhausted } from "./operations";
 import { validateHostname } from "./paths";
@@ -305,7 +305,8 @@ export async function checkHostname(
 	const origins = Object.values(cfg.buckets).map(
 		(b) => b.publicOrigin && new URL(b.publicOrigin).hostname,
 	);
-	if (h === cfg.adminHostname || origins.includes(h)) return result("reserved");
+	if (isAdminHostname(h, cfg.adminHostname) || origins.includes(h))
+		return result("reserved");
 
 	const exact = (await api.listDnsRecords(zone.id, { name: h })).records;
 	const addr = exact.filter((r) => ADDR.has(r.type));

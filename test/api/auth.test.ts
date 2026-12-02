@@ -239,7 +239,7 @@ describe("admin on workers.dev and missing configuration", () => {
 		passThroughOnException: () => {},
 		props: {},
 	} as unknown as ExecutionContext;
-	const fetchWith = (vars: Partial<Env>, path: string, token?: string) =>
+	const fetchWith = (vars: Partial<Cloudflare.Env>, path: string, token?: string) =>
 		worker.fetch(
 			new Request(`https://${WD}${path}`, {
 				headers: token ? { "Cf-Access-Jwt-Assertion": token } : {},
@@ -271,15 +271,68 @@ describe("admin on workers.dev and missing configuration", () => {
 		await res.text();
 	});
 
-	it("without ADMIN_HOSTNAME answers a setup error on workers.dev and opens nothing", async () => {
+	it("without ADMIN_HOSTNAME serves the admin on workers.dev only with a verified Access JWT", async () => {
+		const vars = { ADMIN_HOSTNAME: "" };
+		const anon = await fetchWith(vars, "/");
+		expect(anon.status).toBe(401);
+		await anon.text();
+		const api = await fetchWith(vars, "/api/v1/me");
+		await expectError(api, 401, "unauthenticated");
+		const forged = await fetchWith(
+			vars,
+			"/api/v1/me",
+			await mintJwt(SERVICE, { aud: "other-aud" }),
+		);
+		await expectError(forged, 401, "unauthenticated");
 		const token = await mintJwt(SERVICE);
-		for (const path of ["/", "/api/v1/me", "/api/v1/health"]) {
-			const res = await fetchWith({ ADMIN_HOSTNAME: "" }, path, token);
-			expect(res.status).toBe(503);
-			const body = await res.text();
-			expect(body).toContain("ADMIN_HOSTNAME");
-			expect(body).not.toContain("<title>");
+		const shell = await fetchWith(vars, "/", token);
+		expect(shell.status).toBe(200);
+		expect(await shell.text()).toContain("<title>r-trax</title>");
+		const me = await fetchWith(vars, "/api/v1/me", token);
+		expect(me.status).toBe(200);
+		await me.text();
+	});
+
+	it("without ADMIN_HOSTNAME leaves other hostnames to public delivery", async () => {
+		const token = await mintJwt(SERVICE);
+		for (const path of ["/", "/api/v1/me"]) {
+			const res = await worker.fetch(
+				new Request(`https://www.example.test${path}`, {
+					headers: { "Cf-Access-Jwt-Assertion": token },
+				}),
+				{ ...env, ADMIN_HOSTNAME: "" } as Env,
+				ctx,
+			);
+			expect(res.status).toBe(404);
+			expect(await res.text()).not.toContain("<title>");
 		}
+	});
+
+	it("with ADMIN_HOSTNAME set serves the admin on that hostname only", async () => {
+		const token = await mintJwt(SERVICE);
+		const vars = { ADMIN_HOSTNAME: "admin.example.test" };
+		const res = await fetchWith(vars, "/api/v1/me", token);
+		expect(res.status).toBe(404);
+		expect(await res.text()).not.toContain("<title>");
+		const own = await worker.fetch(
+			new Request("https://admin.example.test/api/v1/me", {
+				headers: { "Cf-Access-Jwt-Assertion": token },
+			}),
+			{ ...env, ...vars } as Env,
+			ctx,
+		);
+		expect(own.status).toBe(200);
+		await own.text();
+	});
+
+	it("without ADMIN_HOSTNAME and Access vars answers the setup error on workers.dev", async () => {
+		const token = await mintJwt(SERVICE);
+		const vars = { ADMIN_HOSTNAME: "", ACCESS_TEAM_DOMAIN: "", ACCESS_AUD: "" };
+		const shell = await fetchWith(vars, "/", token);
+		expect(shell.status).toBe(503);
+		expect(await shell.text()).not.toContain("<title>");
+		const api = await fetchWith(vars, "/api/v1/me", token);
+		await expectError(api, 503, "setup_incomplete");
 	});
 
 	it.each([

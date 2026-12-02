@@ -2,7 +2,7 @@
 
 This page covers the credentials r-trax needs and every setting that configures it: the Cloudflare API token (which permission each feature needs, the pre-filled creation link, how to scope it and store it), the R2 S3 credentials used to sign browser and CI uploads, and a reference of every secret and variable in `wrangler.jsonc`. For the install order see [install.md](./install.md).
 
-Three secrets exist, stored as Worker secrets and nowhere else: `R2_SIGNER_<PROFILE>_ACCESS_KEY_ID` and `R2_SIGNER_<PROFILE>_SECRET_ACCESS_KEY` (required: the Deploy to Cloudflare button asks for them), and `CF_API_TOKEN` (optional: add it later with `wrangler secret put`). r-trax never accepts a token value through the UI or API, never stores one in D1, and never prints one in logs.
+Three secrets exist, stored as Worker secrets and nowhere else: `R2_SIGNER_<PROFILE>_ACCESS_KEY_ID` and `R2_SIGNER_<PROFILE>_SECRET_ACCESS_KEY` (needed for uploads) and `CF_API_TOKEN` (needed for zones and routes). All three are optional: the Deploy to Cloudflare button asks for none of them, and you add them later with `wrangler secret put` ([advanced.md](./advanced.md)). r-trax never accepts a token value through the UI or API, never stores one in D1, and never prints one in logs.
 
 ## Permissions by feature
 
@@ -98,13 +98,13 @@ To rotate, create a new R2 token, run both `secret put` commands again, then del
 
 ## Configuration reference
 
-Everything is in `wrangler.jsonc`. After a change run `npm run deploy` (or, after a Deploy to Cloudflare install, commit the change to the repository the button created and push). For local development the vars can be overridden in `.dev.vars` (see `.dev.vars.example`); never commit that file.
+Everything is in `wrangler.jsonc`. After a change run `npm run deploy` (or, after a Deploy to Cloudflare install, commit the change to the repository the button created and push). The shipped file holds only what the Worker needs to start; optional keys and vars are added as described in [advanced.md](./advanced.md). For local development the vars can be overridden in `.dev.vars` (template in [development.md](./development.md#local-variables-and-secrets)); never commit that file.
 
 ### Wrangler keys
 
 | Key                  | Value                                                                 | Purpose                                                                                                                                                                                                                      |
 | -------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`               | `r-trax`                                                              | Worker name. Must equal `vars.WORKER_NAME`.                                                                                                                                                                                  |
+| `name`               | `r-trax`                                                              | Worker name. If changed, set `vars.WORKER_NAME` to the same value.                                                                                                                                                           |
 | `main`               | `worker/index.ts`                                                     | Entry point. Do not change.                                                                                                                                                                                                  |
 | `compatibility_date` | date                                                                  | Workers runtime version.                                                                                                                                                                                                     |
 | `workers_dev`        | `true`                                                                | Gives the Worker `https://<name>.<account subdomain>.workers.dev`, the admin hostname after a fresh install. No `routes`: public hostnames get their Workers Routes from r-trax through the API, or you create them by hand. |
@@ -112,20 +112,22 @@ Everything is in `wrangler.jsonc`. After a change run `npm run deploy` (or, afte
 | `assets`             | `{ "binding": "ASSETS", "run_worker_first": ["/*"] }`                 | Admin UI files. The Worker sees every request and dispatches by hostname. Do not add `not_found_handling`.                                                                                                                   |
 | `observability`      | `{ "enabled": true }`                                                 | Worker logs. One JSON object per line; no secret, upload URL or token is logged.                                                                                                                                             |
 | `d1_databases`       | binding `DB`, `database_name` `r-trax`, `migrations_dir` `migrations` | The only database. No `database_id`: the first deploy creates the database (or finds the existing one by name) and fills it in.                                                                                              |
-| `r2_buckets`         | binding `R2`, `bucket_name` `r-trax-files`                            | The bucket; created on the first deploy if it does not exist. Binding name is what tracks and `BUCKETS` use.                                                                                                                 |
+| `r2_buckets`         | not shipped; for example binding `R2`, `bucket_name` `r-trax-files`   | Optional. Each bucket r-trax may use; created on deploy if it does not exist. Binding name is what tracks and `BUCKETS` use. See [advanced.md](./advanced.md#r2-buckets).                                                    |
 
 ### Vars
 
-| Var                  | Default in `wrangler.jsonc`                                   | Purpose and what happens without it                                                                                                                                                                                      |
-| -------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ADMIN_HOSTNAME`     | empty                                                         | The single hostname for UI and API, for example `r-trax.<subdomain>.workers.dev`. Empty: there is no admin; the workers.dev address answers `503` with a setup message and every other hostname goes to public delivery. |
-| `ACCESS_TEAM_DOMAIN` | empty                                                         | `https://<team>.cloudflareaccess.com`: token issuer and key source. `https://` is added if missing; a trailing slash is removed. Empty: the admin page and API answer `503 setup_incomplete`.                            |
-| `ACCESS_AUD`         | empty                                                         | AUD tag of the Access application. Empty: `503 setup_incomplete`.                                                                                                                                                        |
-| `CF_ACCOUNT_ID`      | empty                                                         | Account of the zones and buckets; used to build the R2 S3 endpoint for uploads and to tell your zones from other accounts'. Not a secret.                                                                                |
-| `WORKER_NAME`        | `r-trax`                                                      | Must equal `name`. Lets r-trax recognise its own routes; the Worker cannot learn its name at runtime.                                                                                                                    |
-| `BUCKETS`            | `{ "R2": { "bucket": "r-trax-files", "signer": "DEFAULT" } }` | Map from binding name to bucket description, below. Invalid JSON or entries: `503 setup_incomplete` naming `BUCKETS`.                                                                                                    |
+`ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` are in the shipped `wrangler.jsonc`. The others are not; add them to `vars` when you need them. Defaults are in `worker/env.ts`.
 
-Upload sizes, URL lifetime, work budgets and the Worker-mode route cache have defaults in `worker/env.ts` and are not in `wrangler.jsonc`. The defaults and ranges are in [limits.md](./limits.md#r-trax-settings); to change one, add the var to `vars`.
+| Var                  | Default  | Purpose and what happens without it                                                                                                                                                                                                                |
+| -------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ACCESS_TEAM_DOMAIN` | empty    | `https://<team>.cloudflareaccess.com`: token issuer and key source. `https://` is added if missing; a trailing slash is removed. Empty: the admin page and API answer `503 setup_incomplete`.                                                      |
+| `ACCESS_AUD`         | empty    | AUD tag of the Access application. Empty: `503 setup_incomplete`.                                                                                                                                                                                  |
+| `ADMIN_HOSTNAME`     | empty    | Empty: the Worker's own `*.workers.dev` address serves the UI and API. Set, for example `r-trax-admin.example.org`: only that hostname does. Every other hostname goes to public delivery. See [advanced.md](./advanced.md#custom-admin-hostname). |
+| `CF_ACCOUNT_ID`      | empty    | Account of the zones and buckets; used to build the R2 S3 endpoint for uploads and to tell your zones from other accounts'. Needed for uploads. Not a secret.                                                                                      |
+| `WORKER_NAME`        | `r-trax` | Must equal `name`. Lets r-trax recognise its own routes; the Worker cannot learn its name at runtime.                                                                                                                                              |
+| `BUCKETS`            | `{}`     | Map from binding name to bucket description, below. Empty: no bucket is usable. Invalid JSON or entries: `503 setup_incomplete` naming `BUCKETS`.                                                                                                  |
+
+Upload sizes, URL lifetime, work budgets and the Worker-mode route cache also have defaults in `worker/env.ts`. The defaults and ranges are in [limits.md](./limits.md#r-trax-settings); to change one, add the var to `vars`.
 
 ### `BUCKETS` entries
 
@@ -152,15 +154,16 @@ Upload sizes, URL lifetime, work budgets and the Worker-mode route cache have de
 
 ### Secrets
 
-| Secret                                  | Required        | Purpose                                                  | Without it                                                                                                                             |
-| --------------------------------------- | --------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `R2_SIGNER_<PROFILE>_ACCESS_KEY_ID`     | yes (`DEFAULT`) | Access Key ID of the profile's R2 token.                 | Uploads to buckets using the profile fail with `signer_not_configured`.                                                                |
-| `R2_SIGNER_<PROFILE>_SECRET_ACCESS_KEY` | yes (`DEFAULT`) | Matching Secret Access Key.                              | Same.                                                                                                                                  |
-| `CF_API_TOKEN`                          | no              | Cloudflare API token ([above](#permissions-by-feature)). | Zones, hostname checks and route or snippet changes fail with `setup_incomplete`; Setup shows how to add it. Live tracks keep serving. |
+| Secret                                  | Required    | Purpose                                                  | Without it                                                                                                                             |
+| --------------------------------------- | ----------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `R2_SIGNER_<PROFILE>_ACCESS_KEY_ID`     | for uploads | Access Key ID of the profile's R2 token.                 | Uploads to buckets using the profile fail with `signer_not_configured`.                                                                |
+| `R2_SIGNER_<PROFILE>_SECRET_ACCESS_KEY` | for uploads | Matching Secret Access Key.                              | Same.                                                                                                                                  |
+| `CF_API_TOKEN`                          | no          | Cloudflare API token ([above](#permissions-by-feature)). | Zones, hostname checks and route or snippet changes fail with `setup_incomplete`; Setup shows how to add it. Live tracks keep serving. |
 
 ## See also
 
-- [install.md](./install.md): the install order and the second bucket and Snippets extensions.
+- [install.md](./install.md): the install order and the Snippets extension.
+- [advanced.md](./advanced.md): adding buckets, signing, the token, the admin hostname and tuning.
 - [access.md](./access.md): `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`.
 - [r2-cors.md](./r2-cors.md): CORS for browser uploads.
 - [limits.md](./limits.md): the numbers behind the defaults.

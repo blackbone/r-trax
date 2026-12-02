@@ -50,32 +50,11 @@
 			"DB": {
 				"description": "D1 database for tracks, versions, users and history. Created for you; the schema is applied by `npm run deploy`."
 			},
-			"R2": {
-				"description": "R2 bucket that stores the published files. If you rename it, put the same name into `BUCKETS`."
-			},
-			"ADMIN_HOSTNAME": {
-				"description": "Hostname of the admin UI and API: `<worker name>.<your subdomain>.workers.dev`, shown on the Worker's **Settings → Domains & Routes** page after the first deploy. Leave empty on the first deploy if you do not know it yet; set it before signing in."
-			},
 			"ACCESS_TEAM_DOMAIN": {
 				"description": "Your Cloudflare Access team domain, `https://<team>.cloudflareaccess.com` (**Zero Trust → Settings**). Until it and `ACCESS_AUD` are set, the admin UI and API refuse every request."
 			},
 			"ACCESS_AUD": {
-				"description": "Application Audience (AUD) tag of the Access application that protects `ADMIN_HOSTNAME`. See [docs/access.md](https://github.com/blackbone/r-trax/blob/main/docs/access.md)."
-			},
-			"CF_ACCOUNT_ID": {
-				"description": "Your Cloudflare account id (32 hex characters; it is in the dashboard URL `dash.cloudflare.com/<account id>`). Used for the R2 S3 endpoint of presigned uploads."
-			},
-			"WORKER_NAME": {
-				"description": "Must equal the Worker name you choose above (default `r-trax`)."
-			},
-			"BUCKETS": {
-				"description": "Maps the `R2` binding to its bucket name. Keep the default unless you renamed the bucket: `{\"R2\":{\"bucket\":\"<bucket name>\",\"signer\":\"DEFAULT\"}}`."
-			},
-			"R2_SIGNER_DEFAULT_ACCESS_KEY_ID": {
-				"description": "Access Key ID of an R2 API token with **Object Read & Write** (**R2 → Manage API tokens**). See [docs/cloudflare-token.md](https://github.com/blackbone/r-trax/blob/main/docs/cloudflare-token.md#r2-signing-credentials)."
-			},
-			"R2_SIGNER_DEFAULT_SECRET_ACCESS_KEY": {
-				"description": "Secret Access Key of the same R2 API token."
+				"description": "Application Audience (AUD) tag of the Access application that protects the Worker's `<worker name>.<your subdomain>.workers.dev` address. See [docs/access.md](https://github.com/blackbone/r-trax/blob/main/docs/access.md). R2 buckets, upload signing and the rest are optional: [docs/advanced.md](https://github.com/blackbone/r-trax/blob/main/docs/advanced.md)."
 			}
 		}
 	}

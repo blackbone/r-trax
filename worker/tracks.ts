@@ -39,7 +39,7 @@ import {
 	stmt,
 	toPage,
 } from "./db";
-import type { Ctx } from "./env";
+import { type Ctx, isAdminHostname } from "./env";
 import { ApiError, type ErrorCode } from "./errors";
 import { historyStmt } from "./history";
 import type { Idem } from "./idempotency";
@@ -671,7 +671,10 @@ export async function validateTrack(
 	const origins = Object.values(cfg.buckets).map(
 		(b) => b.publicOrigin && new URL(b.publicOrigin).hostname,
 	);
-	if (route.hostname === cfg.adminHostname || origins.includes(route.hostname))
+	if (
+		isAdminHostname(route.hostname, cfg.adminHostname) ||
+		origins.includes(route.hostname)
+	)
 		issues.push(
 			issue(
 				"invalid_route",

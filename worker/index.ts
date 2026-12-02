@@ -1,12 +1,18 @@
 import { api } from "./api/app";
 import { assertAccessConfigured, devIdentity, verifyAccessJwt } from "./auth";
 import { handlePublic } from "./delivery";
-import { IS_DEV, LOCAL_HOSTS, loadConfig } from "./env";
+import {
+	IS_DEV,
+	isAdminHostname,
+	LOCAL_HOSTS,
+	loadConfig,
+	secret,
+} from "./env";
 import { ApiError } from "./errors";
 
 function isAdminHost(host: string, env: Env): boolean {
-	const admin = env.ADMIN_HOSTNAME.toLowerCase();
-	return (admin !== "" && host === admin) || (IS_DEV && LOCAL_HOSTS.has(host));
+	const admin = secret(env, "ADMIN_HOSTNAME")?.toLowerCase() ?? "";
+	return isAdminHostname(host, admin) || (IS_DEV && LOCAL_HOSTS.has(host));
 }
 
 const text = (status: number, body: string, headers?: HeadersInit) =>
@@ -58,12 +64,6 @@ export default {
 	async fetch(request, env, ctx): Promise<Response> {
 		const host = new URL(request.url).hostname.toLowerCase();
 		if (isAdminHost(host, env)) return handleAdmin(request, env, ctx);
-		// A fresh deploy only has its workers.dev hostname, which never carries a track route.
-		if (env.ADMIN_HOSTNAME === "" && host.endsWith(".workers.dev"))
-			return text(
-				503,
-				`r-trax setup incomplete. Set ADMIN_HOSTNAME to ${host} in wrangler.jsonc, protect it with Cloudflare Access (ACCESS_TEAM_DOMAIN, ACCESS_AUD) and deploy again.`,
-			);
 		return handlePublic(request, env);
 	},
 } satisfies ExportedHandler<Env>;

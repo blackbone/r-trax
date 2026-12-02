@@ -2,9 +2,9 @@
 -- One Worker-mode track "website" whose route on cdn.localhost is live (applied revision 1), stored
 -- under the prefix website/ of binding R2; two ready versions (the files of examples/sample/v1 and
 -- v2), one version still uploading, one non-admin user and a few history rows. bucket_identity must
--- equal the identity the Worker computes from wrangler.jsonc ("<CF_ACCOUNT_ID>/default/<bucket>"); if
--- you override CF_ACCOUNT_ID or BUCKETS in .dev.vars, change it here too, or the API answers 409
--- bucket_mismatch.
+-- equal the identity the Worker computes ("<CF_ACCOUNT_ID>/default/<bucket>"); it assumes a local
+-- binding R2 mapped to r-trax-files and no CF_ACCOUNT_ID (docs/development.md). With other values
+-- change it here too, or the API answers 409 bucket_mismatch.
 -- D1 rows only: no pointer is written, so nothing is live until a version is activated. To serve the
 -- two seeded versions, put their objects into local R2 first:
 --   npx wrangler r2 object put r-trax-files/website/20261101-090000-a1b2/index.html --local --file examples/sample/v1/index.html --content-type text/html

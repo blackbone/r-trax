@@ -15,6 +15,7 @@ import {
 } from "../api";
 import { routeExamples } from "../plan";
 import {
+	ADVANCED_BUCKETS,
 	ErrorBox,
 	href,
 	OperationLine,
@@ -295,6 +296,16 @@ function Form(p: {
 						))}
 					</select>
 				</F>
+				{p.buckets.length === 0 && (
+					<p>
+						No R2 bucket is bound to this Worker, so a track cannot be saved
+						yet. Bind one in <code>wrangler.jsonc</code> and deploy again: see{" "}
+						<a href={ADVANCED_BUCKETS} target="_blank" rel="noreferrer">
+							Advanced setup → R2 buckets
+						</a>
+						.
+					</p>
+				)}
 				{bucket && (
 					<div className="muted">
 						Upload signing: {bucket.signer}. Public origin:{" "}
