@@ -18,7 +18,7 @@ Example names: `r-trax.<subdomain>.workers.dev` is the Worker's workers.dev addr
 A fresh install has no bucket. The Worker runs, Setup shows "No R2 bucket is bound", the track form explains why it cannot save, and public hostnames answer `404`. To add a bucket:
 
 1. Create it: `npx wrangler r2 bucket create r-trax-files` (or dashboard, R2). `wrangler deploy` also creates a bucket named in `r2_buckets` if it does not exist.
-2. Bind it and describe it in `wrangler.jsonc`. The key under `BUCKETS` must equal the `binding`; that binding name is what tracks refer to.
+2. Bind it and describe it in `wrangler.jsonc`. The key under `BUCKETS` must equal the `binding`; that binding name is what tracks refer to. With Workers Scripts Read on the [API token](#cloudflare-api-token), `"bucket"` can be left out (r-trax learns it), and a binding added in the dashboard needs a `BUCKETS` entry only for `signer` or `publicOrigin`.
 
    ```jsonc
    "r2_buckets": [{ "binding": "R2", "bucket_name": "r-trax-files" }],
@@ -39,7 +39,7 @@ Every field of a `BUCKETS` entry (`jurisdiction`, `accountId`, `signer`, `public
 ### More buckets
 
 1. Create the bucket: `npx wrangler r2 bucket create r-trax-extra`.
-2. Add an `r2_buckets` entry `{ "binding": "R2_EXTRA", "bucket_name": "r-trax-extra" }` and a `BUCKETS` entry under the same key: `"R2_EXTRA": { "bucket": "r-trax-extra", "signer": "DEFAULT" }`. A jurisdictional bucket gets `"jurisdiction": "eu"` in both places.
+2. Add an `r2_buckets` entry `{ "binding": "R2_EXTRA", "bucket_name": "r-trax-extra" }` and a `BUCKETS` entry under the same key: `"R2_EXTRA": { "bucket": "r-trax-extra", "signer": "DEFAULT" }`. A jurisdictional bucket gets `"jurisdiction": "eu"` in both places. With Workers Scripts Read on the token, `"R2_EXTRA": { "signer": "DEFAULT" }` is enough.
 3. Signing, either way:
    - Widen the existing R2 API token to the new bucket and keep `"signer": "DEFAULT"`.
    - Or create a second R2 API token, name a profile (`"signer": "EXTRA"`) and store `R2_SIGNER_EXTRA_ACCESS_KEY_ID` and `R2_SIGNER_EXTRA_SECRET_ACCESS_KEY`.

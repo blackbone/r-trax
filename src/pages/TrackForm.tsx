@@ -306,6 +306,12 @@ function Form(p: {
 						.
 					</p>
 				)}
+				{p.buckets.some((b) => b.status !== "ok") && (
+					<p className="muted">
+						Some buckets cannot be chosen yet: see <a href="#/setup">Setup</a>{" "}
+						for what to do.
+					</p>
+				)}
 				{bucket && (
 					<div className="muted">
 						Upload signing: {bucket.signer}. Public origin:{" "}

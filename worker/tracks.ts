@@ -68,7 +68,12 @@ import {
 } from "./paths";
 import { pointerKey } from "./shared/route.js";
 import { buildSnippet, ruleExpression, snippetName } from "./snippet";
-import { getBucket, listBuckets, storageStatus } from "./storage";
+import {
+	bucketUnavailable,
+	getBucket,
+	listBuckets,
+	storageStatus,
+} from "./storage";
 
 type RouteStatus = TrackDto["routeStatus"];
 
@@ -693,7 +698,7 @@ export async function validateTrack(
 				"bucket_unavailable",
 				reason,
 				"storage.binding",
-				`R2 binding ${storage.binding} cannot be used (${reason}): bind it in wrangler.jsonc and map it in BUCKETS, then deploy again.`,
+				bucketUnavailable(storage.binding, reason),
 				{ binding: storage.binding },
 			),
 		);

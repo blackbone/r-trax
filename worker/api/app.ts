@@ -6,6 +6,7 @@ import { ApiError, toErrorBody } from "../errors";
 import type { Idem } from "../idempotency";
 import { newRequestId } from "../ids";
 import { errorFields, log } from "../log";
+import { withDiscoveredBuckets } from "../storage";
 import { registerActivations } from "./activations";
 import { registerInventory } from "./inventory";
 import { registerOperations } from "./operations";
@@ -104,19 +105,20 @@ api.use(async (c, next) => {
 	const requestId = c.var.requestId;
 	const id = await authenticate(c.req.raw, c.env, cfg, requestId);
 	assertSameOrigin(c.req.raw);
+	const ctxLog: Ctx["log"] = (level, event, fields) =>
+		log(level, event, {
+			requestId,
+			actorType: id.type,
+			actorId: id.id,
+			...fields,
+		});
 	c.set("ctx", {
 		env: c.env,
-		cfg,
+		cfg: await withDiscoveredBuckets(c.env, cfg, ctxLog),
 		db: c.env.DB,
 		id,
 		requestId,
-		log: (level, event, fields) =>
-			log(level, event, {
-				requestId,
-				actorType: id.type,
-				actorId: id.id,
-				...fields,
-			}),
+		log: ctxLog,
 		waitUntil: (p) => c.executionCtx.waitUntil(p),
 	});
 	await next();

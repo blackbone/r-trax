@@ -17,11 +17,26 @@ const TOKEN_URL = `https://dash.cloudflare.com/profile/api-tokens?permissionGrou
 		{ key: "zone", type: "read" },
 		{ key: "dns", type: "read" },
 		{ key: "workers_routes", type: "edit" },
+		{ key: "workers_scripts", type: "read" },
 	]),
 )}&accountId=*&zoneId=all&name=r-trax`;
 
 const SIGNER_COMMANDS = `npx wrangler secret put R2_SIGNER_DEFAULT_ACCESS_KEY_ID
 npx wrangler secret put R2_SIGNER_DEFAULT_SECRET_ACCESS_KEY`;
+
+// What to do when r-trax could not learn the bucket behind an R2 binding (GET /buckets reasons).
+const DISCOVERY: Record<string, string> = {
+	no_api_token:
+		"No API token is configured, so r-trax cannot learn which bucket is behind each R2 binding. Create the token above, or name the bucket in BUCKETS.",
+	no_account_id:
+		"CF_ACCOUNT_ID is not set, so r-trax cannot ask Cloudflare which bucket is behind each R2 binding. Set it in wrangler.jsonc and deploy again, or name the bucket in BUCKETS.",
+	token_permission_missing:
+		"The API token lacks Account → Workers Scripts → Read for this Worker's account. Add it to the token (the Create token link pre-selects it), or name the bucket in BUCKETS.",
+	worker_not_found:
+		"Cloudflare has no Worker named WORKER_NAME in CF_ACCOUNT_ID. Set WORKER_NAME to the deployed Worker's name and deploy again, or name the bucket in BUCKETS.",
+	cloudflare_unavailable:
+		"The Cloudflare API did not answer, so the bucket names could not be learned. r-trax tries again in a minute; press Refresh then.",
+};
 
 const DNS: Record<string, string> = {
 	ok: "ok",
@@ -135,6 +150,13 @@ export default function Setup({ me }: { me: MeDto }) {
 				will use Snippet mode — add it by hand, the link cannot pre-select it).
 			</p>
 			<p>
+				Optional: Account → Workers Scripts → Read lets r-trax learn which
+				bucket is behind each R2 binding, so a bucket bound to this Worker needs
+				no <code>BUCKETS</code> entry. It also lets the token read the code and
+				settings (not secret values) of every Worker in the account. Under
+				Account Resources include this Worker's account.
+			</p>
+			<p>
 				Under Zone Resources choose your specific zones. The link cannot
 				pre-select them.
 			</p>
@@ -183,9 +205,9 @@ export default function Setup({ me }: { me: MeDto }) {
 				<Pending state={buckets} />
 			) : buckets.data.items.length === 0 ? (
 				<p>
-					No R2 bucket is bound to this Worker yet. Add <code>r2_buckets</code>{" "}
-					and <code>BUCKETS</code> entries in <code>wrangler.jsonc</code> and
-					deploy again: see{" "}
+					No R2 bucket is bound to this Worker yet. Bind one in the dashboard or
+					in <code>r2_buckets</code> in <code>wrangler.jsonc</code> and deploy
+					again: see{" "}
 					<a href={ADVANCED_BUCKETS} target="_blank" rel="noreferrer">
 						Advanced setup → R2 buckets
 					</a>
@@ -221,6 +243,17 @@ export default function Setup({ me }: { me: MeDto }) {
 					</table>
 				</div>
 			)}
+			{[
+				...new Set(
+					buckets.data?.items.flatMap((b) =>
+						b.status === "unmapped" ? b.reasons : [],
+					),
+				),
+			]
+				.filter((r) => r in DISCOVERY)
+				.map((r) => (
+					<p key={r}>{DISCOVERY[r]}</p>
+				))}
 			{signerMissing && (
 				<>
 					<p>

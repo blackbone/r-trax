@@ -21,7 +21,8 @@ export type CfAction =
 	| "snippets.put"
 	| "snippets.delete"
 	| "rules.get"
-	| "rules.put";
+	| "rules.put"
+	| "worker.settings";
 
 export class CfApiError extends Error {
 	readonly failure: CfFailure;
@@ -68,6 +69,7 @@ export const PERMISSION: Record<CfAction, string> = {
 	"snippets.put": "Snippets Write",
 	"snippets.delete": "Snippets Write",
 	"rules.put": "Snippets Write",
+	"worker.settings": "Workers Scripts Read",
 };
 
 const ZONE_SCOPED_READS = new Set<CfAction>([
@@ -139,6 +141,12 @@ export type CfSnippetRule = {
 	enabled: boolean;
 	last_updated?: string;
 };
+/** An R2 binding of a Worker as its settings list it. */
+export type CfR2Binding = {
+	name: string;
+	bucket_name: string;
+	jurisdiction: string | null;
+};
 export type CfSnippetPackage = {
 	mainModule: string;
 	files: Record<string, string>;
@@ -181,6 +189,11 @@ export interface CloudflareApi {
 		zoneId: string,
 		rules: CfSnippetRule[],
 	): Promise<CfSnippetRule[]>;
+	/** The R2 bindings of a Worker script (its other bindings are dropped). */
+	getWorkerR2Bindings(
+		accountId: string,
+		scriptName: string,
+	): Promise<CfR2Binding[]>;
 }
 
 type Req = {
@@ -576,6 +589,36 @@ export function cloudflareApi(
 					}),
 				},
 				(res) => (rules.length === 0 ? [] : list(res ?? [], rule)),
+			),
+
+		getWorkerR2Bindings: (accountId, scriptName) =>
+			json(
+				{
+					method: "GET",
+					action: "worker.settings",
+					zoneId: null,
+					template: "/accounts/:account/workers/scripts/:script/settings",
+					path: `/accounts/${seg(accountId)}/workers/scripts/${seg(scriptName)}/settings`,
+				},
+				(res) =>
+					isObj(res) && Array.isArray(res.bindings)
+						? res.bindings.flatMap((b: unknown) =>
+								isObj(b) &&
+								b.type === "r2_bucket" &&
+								str(b.name) &&
+								str(b.bucket_name)
+									? [
+											{
+												name: b.name,
+												bucket_name: b.bucket_name,
+												jurisdiction: str(b.jurisdiction)
+													? b.jurisdiction
+													: null,
+											},
+										]
+									: [],
+							)
+						: undefined,
 			),
 	};
 }

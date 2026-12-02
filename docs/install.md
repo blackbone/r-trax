@@ -17,14 +17,14 @@ This page installs r-trax on your own Cloudflare account on the Workers Free pla
 
 ## What r-trax can see
 
-- **Buckets.** A bucket exists for r-trax only if it is bound in `r2_buckets` and described under the same key in the `BUCKETS` variable. The binding name is what tracks refer to. The shipped configuration has none; see [advanced.md](./advanced.md#r2-buckets).
+- **Buckets.** A bucket exists for r-trax if it is bound to the Worker (dashboard or `r2_buckets`) and r-trax knows its name: either from a `BUCKETS` entry under the same key, or from the Cloudflare API when the token has Workers Scripts Read ([cloudflare-token.md](./cloudflare-token.md#permissions-by-feature)). Signing and Snippet mode still need a `BUCKETS` entry. The binding name is what tracks refer to. The shipped configuration has none; see [advanced.md](./advanced.md#r2-buckets).
 - **Bucket status** (Setup, Buckets table):
 
-| Status     | Meaning                                            |
-| ---------- | -------------------------------------------------- |
-| `ok`       | Bound and mapped.                                  |
-| `unmapped` | Bound in `r2_buckets` but missing from `BUCKETS`.  |
-| `unbound`  | Listed in `BUCKETS` but not bound in `r2_buckets`. |
+| Status     | Meaning                                                                                                                                 |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `ok`       | Bound and mapped.                                                                                                                       |
+| `unmapped` | Bound, but r-trax could not learn the bucket name: no `bucket` in `BUCKETS` and the API did not give it. Setup says why and what to do. |
+| `unbound`  | Listed in `BUCKETS` but not bound in `r2_buckets`.                                                                                      |
 
 - **Signer status:** `configured`, `no_profile` (no `signer` in the `BUCKETS` entry) or `secret_missing` (the two `R2_SIGNER_*` secrets are not set). Uploads need `configured`. See [cloudflare-token.md](./cloudflare-token.md#r2-signing-credentials).
 - **Zones and hostnames.** With the API token r-trax lists the zones the token can read and, per zone, the proxied A, AAAA and CNAME records (one page of up to 500 records), whether Worker mode and Snippet mode are available, and a check of a single hostname. It never creates or changes DNS records. Results are cached in D1 for 5 minutes; Setup, Refresh bypasses the cache.

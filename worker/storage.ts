@@ -1,5 +1,14 @@
-import { type BucketProfile, type Config, secret } from "./env";
+import { CfApiError, type CfR2Binding, cloudflareApi } from "./cloudflare";
+import {
+	type BucketEntry,
+	type BucketProfile,
+	bucketProfile,
+	type Config,
+	type Ctx,
+	secret,
+} from "./env";
 import { ApiError } from "./errors";
+import { Budget } from "./operations";
 import { POINTER_MAX_BYTES } from "./shared/route.js";
 import type { ObjectMeta } from "./signer";
 
@@ -43,6 +52,81 @@ function r2Bindings(env: Env): string[] {
 	});
 }
 
+const JURISDICTIONS = new Set(["eu", "fedramp", "us"]);
+const FAILURE_TTL_MS = 60_000;
+/** Per isolate: bindings change only with a new Worker version, which starts new isolates. */
+const discovered = new WeakMap<
+	object,
+	{ until: number; result: Promise<CfR2Binding[] | string> }
+>();
+
+async function workerR2Bindings(
+	env: Env,
+	cfg: Config,
+	log: Ctx["log"],
+): Promise<CfR2Binding[] | string> {
+	try {
+		return await cloudflareApi(env, new Budget(1), log).getWorkerR2Bindings(
+			cfg.accountId,
+			cfg.workerName,
+		);
+	} catch (e) {
+		if (!(e instanceof CfApiError)) return "cloudflare_unavailable";
+		return e.failure === "permission"
+			? "token_permission_missing"
+			: e.failure === "not_found"
+				? "worker_not_found"
+				: "cloudflare_unavailable";
+	}
+}
+
+/**
+ * Completes cfg.buckets for R2 bindings whose BUCKETS entry names no bucket, from the Worker's own
+ * settings in the Cloudflare API. Calls the API only when such a binding exists; never throws.
+ */
+export async function withDiscoveredBuckets(
+	env: Env,
+	cfg: Config,
+	log: Ctx["log"],
+): Promise<Config> {
+	const missing = r2Bindings(env).filter((b) => !cfg.buckets[b]);
+	if (missing.length === 0) return cfg;
+	if (!secret(env, "CF_API_TOKEN"))
+		return { ...cfg, discoveryFailure: "no_api_token" };
+	if (!cfg.accountId) return { ...cfg, discoveryFailure: "no_account_id" };
+	let hit = discovered.get(env);
+	if (!hit || hit.until < Date.now()) {
+		const entry = {
+			until: Number.POSITIVE_INFINITY,
+			result: workerR2Bindings(env, cfg, log),
+		};
+		entry.result.then((r) => {
+			if (typeof r === "string") entry.until = Date.now() + FAILURE_TTL_MS;
+		});
+		discovered.set(env, entry);
+		hit = entry;
+	}
+	const result = await hit.result;
+	if (typeof result === "string") return { ...cfg, discoveryFailure: result };
+	const buckets = { ...cfg.buckets };
+	for (const binding of missing) {
+		const b = result.find((r) => r.name === binding);
+		const entry: BucketEntry = cfg.bucketEntries[binding] ?? {};
+		const j = b?.jurisdiction ?? "default";
+		// A jurisdiction r-trax has no S3 endpoint for (fedramp-high) leaves the binding unmapped.
+		if (!b || (j !== "default" && !JURISDICTIONS.has(j) && !entry.jurisdiction))
+			continue;
+		buckets[binding] = bucketProfile(
+			binding,
+			entry,
+			b.bucket_name,
+			cfg.accountId,
+			j === "default" ? undefined : (j as BucketEntry["jurisdiction"]),
+		);
+	}
+	return { ...cfg, buckets };
+}
+
 /** Scans the env for R2 bindings (design 03 §1.1); returns ONLY the safe fields of BucketInfo. */
 export function listBuckets(env: Env, cfg: Config): BucketInfo[] {
 	const found = r2Bindings(env);
@@ -64,6 +148,7 @@ export function listBuckets(env: Env, cfg: Config): BucketInfo[] {
 				: "secret_missing";
 		const reasons = [
 			...(!p ? ["unmapped"] : []),
+			...(!p && bound && cfg.discoveryFailure ? [cfg.discoveryFailure] : []),
 			...(!bound ? ["unbound"] : []),
 			...(signer === "no_profile" ? ["no_signer_profile"] : []),
 			...(signer === "secret_missing" ? ["signer_secret_missing"] : []),
@@ -86,6 +171,13 @@ export function listBuckets(env: Env, cfg: Config): BucketInfo[] {
 	});
 }
 
+/** The bucket_unavailable message for a binding's status (also used by track validation). */
+export function bucketUnavailable(binding: string, reason: string): string {
+	return reason === "unmapped"
+		? `R2 binding ${binding} cannot be used: r-trax could not learn its bucket name. Give the API token the "Workers Scripts Read" permission (see the Setup page), or name the bucket in BUCKETS and deploy again.`
+		: `R2 binding ${binding} cannot be used (${reason}): bind it to the Worker in wrangler.jsonc or the dashboard, then deploy again.`;
+}
+
 /** Throws 422 bucket_unavailable with details { binding, reason: not_found | unbound | unmapped }. */
 export function getBucket(
 	env: Env,
@@ -106,8 +198,11 @@ export function getBucket(
 	if (reason !== null)
 		throw new ApiError(
 			"bucket_unavailable",
-			`R2 binding ${binding} cannot be used (${reason}): bind it in wrangler.jsonc and map it in BUCKETS, then deploy again.`,
-			{ binding, reason },
+			bucketUnavailable(binding, reason),
+			{
+				binding,
+				reason,
+			},
 		);
 	return { bucket: v as R2Bucket, profile };
 }

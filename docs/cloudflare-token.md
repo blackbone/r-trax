@@ -2,25 +2,30 @@
 
 This page covers the credentials r-trax needs and every setting that configures it: the Cloudflare API token (which permission each feature needs, the pre-filled creation link, how to scope it and store it), the R2 S3 credentials used to sign browser and CI uploads, and a reference of every secret and variable in `wrangler.jsonc`. For the install order see [install.md](./install.md).
 
-Three secrets exist, stored as Worker secrets and nowhere else: `R2_SIGNER_<PROFILE>_ACCESS_KEY_ID` and `R2_SIGNER_<PROFILE>_SECRET_ACCESS_KEY` (needed for uploads) and `CF_API_TOKEN` (needed for zones and routes). All three are optional: the Deploy to Cloudflare button asks for none of them, and you add them later with `wrangler secret put` ([advanced.md](./advanced.md)). r-trax never accepts a token value through the UI or API, never stores one in D1, and never prints one in logs.
+Three secrets exist, stored as Worker secrets and nowhere else: `R2_SIGNER_<PROFILE>_ACCESS_KEY_ID` and `R2_SIGNER_<PROFILE>_SECRET_ACCESS_KEY` (needed for uploads) and `CF_API_TOKEN` (needed for zones and routes, and optionally for learning bucket names). All three are optional: the Deploy to Cloudflare button asks for none of them, and you add them later with `wrangler secret put` ([advanced.md](./advanced.md)). r-trax never accepts a token value through the UI or API, never stores one in D1, and never prints one in logs.
 
 ## Permissions by feature
 
-The token is used only by `worker/cloudflare.ts`, always read or write to the Cloudflare API of one account. Names are the API permission names; the dashboard shows them as Zone, then the resource, then Read or Edit.
+The token is used only by `worker/cloudflare.ts`, always read or write to the Cloudflare API of one account. Names are the API permission names; the dashboard shows them as Zone (or Account), then the resource, then Read or Edit.
 
-| Feature                                                        | Dashboard permission       | API name               | Needed when                                                                   |
-| -------------------------------------------------------------- | -------------------------- | ---------------------- | ----------------------------------------------------------------------------- |
-| List zones, read a zone                                        | Zone, Zone, Read           | `Zone Read`            | Always (Setup, track form, every track change).                               |
-| Hostname check, proxied-host list                              | Zone, DNS, Read            | `DNS Read`             | Checking that a public hostname has a proxied record.                         |
-| See existing Worker routes; reuse a route you created yourself | Zone, Workers Routes, Read | `Workers Routes Read`  | Worker mode, if you create the routes by hand.                                |
-| Create and delete Worker-mode routes                           | Zone, Workers Routes, Edit | `Workers Routes Write` | Worker mode, when r-trax creates the routes (the normal case). Includes read. |
-| List, install, update and delete snippets and their rules      | Zone, Snippets, Edit       | `Snippets Write`       | Snippet mode. Includes read (`Snippets Read`).                                |
+| Feature                                                        | Dashboard permission           | API name               | Needed when                                                                                                         |
+| -------------------------------------------------------------- | ------------------------------ | ---------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| List zones, read a zone                                        | Zone, Zone, Read               | `Zone Read`            | Always (Setup, track form, every track change).                                                                     |
+| Hostname check, proxied-host list                              | Zone, DNS, Read                | `DNS Read`             | Checking that a public hostname has a proxied record.                                                               |
+| See existing Worker routes; reuse a route you created yourself | Zone, Workers Routes, Read     | `Workers Routes Read`  | Worker mode, if you create the routes by hand.                                                                      |
+| Create and delete Worker-mode routes                           | Zone, Workers Routes, Edit     | `Workers Routes Write` | Worker mode, when r-trax creates the routes (the normal case). Includes read.                                       |
+| List, install, update and delete snippets and their rules      | Zone, Snippets, Edit           | `Snippets Write`       | Snippet mode. Includes read (`Snippets Read`).                                                                      |
+| Learn which bucket is behind each R2 binding                   | Account, Workers Scripts, Read | `Workers Scripts Read` | Optional: a bound bucket then needs no `bucket` in `BUCKETS`. Account Resources must include this Worker's account. |
 
 Not needed, and not to be granted:
 
 - DNS Edit. r-trax never creates, changes or deletes DNS records.
-- Any R2, D1 or Workers Scripts permission. Storage is reached through bindings and the S3 credentials below, and `wrangler` deploys with your own login.
+- Any R2 or D1 permission, and Workers Scripts Edit. Storage is reached through bindings and the S3 credentials below, and `wrangler` deploys with your own login.
 - Account-wide "all zones, all permissions" tokens.
+
+About Workers Scripts Read: r-trax reads only this Worker's settings (`CF_ACCOUNT_ID`, `WORKER_NAME`) to take each R2 binding's bucket name and jurisdiction, and keeps the answer in memory until the Worker is deployed again (a failure is retried after a minute). The permission lets the token read the code and settings of every Worker in the account, not their secret values. It is optional: without it name each bucket in `BUCKETS` as before. Without it, or when the call fails, Setup shows the binding `unmapped` with one reason: `no_api_token`, `no_account_id`, `token_permission_missing`, `worker_not_found` (wrong `WORKER_NAME`) or `cloudflare_unavailable`. A binding in the `fedramp-high` jurisdiction stays `unmapped`: r-trax has no S3 endpoint for it.
+
+> **Not verified against live Cloudflare.** This behaviour is implemented from Cloudflare's documentation and tested against mocks only. Check it on your own account before relying on it: _bind a bucket in the dashboard without a `BUCKETS` entry, give the token Workers Scripts Read, and confirm that Setup shows the bucket `ok` with the right name and jurisdiction._ The settings call (`GET /accounts/{account_id}/workers/scripts/{script_name}/settings`) and its `r2_bucket` binding fields were taken from Cloudflare's API documentation.
 
 What a missing permission looks like:
 
@@ -33,15 +38,15 @@ The error table is in [api.md](./api.md).
 
 ## Create the token
 
-> **Not verified against live Cloudflare.** This behaviour is implemented from Cloudflare's documentation and tested against mocks only. Check it on your own account before relying on it: _open the link below and confirm that Zone Read, DNS Read and Workers Routes Edit are pre-selected._ The link format comes from Cloudflare's documentation; in particular the `type` value `edit` for a write permission was not checked on a live dashboard.
+> **Not verified against live Cloudflare.** This behaviour is implemented from Cloudflare's documentation and tested against mocks only. Check it on your own account before relying on it: _open the link below and confirm that Zone Read, DNS Read, Workers Routes Edit and Workers Scripts Read are pre-selected._ The link format comes from Cloudflare's documentation; in particular the `type` value `edit` for a write permission was not checked on a live dashboard.
 
 In the admin UI, Setup, **Create token** opens the Cloudflare dashboard with the permissions pre-selected. The same link, for use before the first deploy:
 
 ```text
-https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22workers_routes%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=*&zoneId=all&name=r-trax
+https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22workers_routes%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22read%22%7D%5D&accountId=*&zoneId=all&name=r-trax
 ```
 
-The `permissionGroupKeys` value is the URL-encoded JSON `[{"key":"zone","type":"read"},{"key":"dns","type":"read"},{"key":"workers_routes","type":"edit"}]`.
+The `permissionGroupKeys` value is the URL-encoded JSON `[{"key":"zone","type":"read"},{"key":"dns","type":"read"},{"key":"workers_routes","type":"edit"},{"key":"workers_scripts","type":"read"}]`.
 
 What the link cannot do:
 
@@ -51,8 +56,8 @@ What the link cannot do:
 
 Steps:
 
-1. Open the link. In the permission list check the three entries above; add **Zone, Snippets, Edit** if you will use Snippet mode.
-2. Under **Zone Resources** choose Include, Specific zone, and select only the zones that carry your public hostnames.
+1. Open the link. In the permission list check the four entries above; add **Zone, Snippets, Edit** if you will use Snippet mode. Remove **Account, Workers Scripts, Read** if you name every bucket in `BUCKETS`.
+2. Under **Zone Resources** choose Include, Specific zone, and select only the zones that carry your public hostnames. Under **Account Resources** include the account this Worker runs in.
 3. Create the token and copy the value once.
 4. Store it:
 
@@ -118,14 +123,14 @@ Everything is in `wrangler.jsonc`. After a change run `npm run deploy` (or, afte
 
 `ACCESS_TEAM_DOMAIN` is in the shipped `wrangler.jsonc`; `ACCESS_AUD` is added as a dashboard variable after the first deploy (`keep_vars: true` keeps it). The others are not in the file; add them to `vars` when you need them. Defaults are in `worker/env.ts`.
 
-| Var                  | Default  | Purpose and what happens without it                                                                                                                                                                                                                |
-| -------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ACCESS_TEAM_DOMAIN` | empty    | `https://<team>.cloudflareaccess.com`: token issuer and key source. `https://` is added if missing; a trailing slash is removed. Empty: the admin page and API answer `503 setup_incomplete`.                                                      |
-| `ACCESS_AUD`         | empty    | AUD tag of the Access application. Empty: `503 setup_incomplete`.                                                                                                                                                                                  |
-| `ADMIN_HOSTNAME`     | empty    | Empty: the Worker's own `*.workers.dev` address serves the UI and API. Set, for example `r-trax-admin.example.org`: only that hostname does. Every other hostname goes to public delivery. See [advanced.md](./advanced.md#custom-admin-hostname). |
-| `CF_ACCOUNT_ID`      | empty    | Account of the zones and buckets; used to build the R2 S3 endpoint for uploads and to tell your zones from other accounts'. Needed for uploads. Not a secret.                                                                                      |
-| `WORKER_NAME`        | `r-trax` | Must equal `name`. Lets r-trax recognise its own routes; the Worker cannot learn its name at runtime.                                                                                                                                              |
-| `BUCKETS`            | `{}`     | Map from binding name to bucket description, below. Empty: no bucket is usable. Invalid JSON or entries: `503 setup_incomplete` naming `BUCKETS`.                                                                                                  |
+| Var                  | Default  | Purpose and what happens without it                                                                                                                                                                                                                                                                   |
+| -------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ACCESS_TEAM_DOMAIN` | empty    | `https://<team>.cloudflareaccess.com`: token issuer and key source. `https://` is added if missing; a trailing slash is removed. Empty: the admin page and API answer `503 setup_incomplete`.                                                                                                         |
+| `ACCESS_AUD`         | empty    | AUD tag of the Access application. Empty: `503 setup_incomplete`.                                                                                                                                                                                                                                     |
+| `ADMIN_HOSTNAME`     | empty    | Empty: the Worker's own `*.workers.dev` address serves the UI and API. Set, for example `r-trax-admin.example.org`: only that hostname does. Every other hostname goes to public delivery. See [advanced.md](./advanced.md#custom-admin-hostname).                                                    |
+| `CF_ACCOUNT_ID`      | empty    | Account of the zones and buckets; used to build the R2 S3 endpoint for uploads and to tell your zones from other accounts'. Needed for uploads and for learning bucket names from the API. Not a secret.                                                                                              |
+| `WORKER_NAME`        | `r-trax` | Must equal `name`. Lets r-trax recognise its own routes and read its own R2 bindings from the API; the Worker cannot learn its name at runtime.                                                                                                                                                       |
+| `BUCKETS`            | `{}`     | Map from binding name to bucket description, below. Empty: a bound bucket is usable only if r-trax can learn its name from the API ([Workers Scripts Read](#permissions-by-feature)); uploads and Snippet mode still need an entry. Invalid JSON or entries: `503 setup_incomplete` naming `BUCKETS`. |
 
 Upload sizes, URL lifetime, work budgets and the Worker-mode route cache also have defaults in `worker/env.ts`. The defaults and ranges are in [limits.md](./limits.md#r-trax-settings); to change one, add the var to `vars`.
 
@@ -134,7 +139,7 @@ Upload sizes, URL lifetime, work budgets and the Worker-mode route cache also ha
 ```jsonc
 "BUCKETS": {
   "R2": {
-    "bucket": "r-trax-files",                       // required: physical bucket name
+    "bucket": "r-trax-files",                       // optional with Workers Scripts Read: physical bucket name
     "jurisdiction": "eu",                           // optional: eu | fedramp | us
     "accountId": "00000000000000000000000000000000", // optional: account used for the S3 endpoint
     "signer": "DEFAULT",                            // optional: profile of the signing secrets
@@ -143,22 +148,22 @@ Upload sizes, URL lifetime, work budgets and the Worker-mode route cache also ha
 }
 ```
 
-| Field          | Rules                                                                                                                                                                                                                    |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| key (`R2`)     | Must equal the `binding` of an `r2_buckets` entry.                                                                                                                                                                       |
-| `bucket`       | The bucket's name. If you rename the bucket at install time, change it here too.                                                                                                                                         |
-| `jurisdiction` | Must match the `jurisdiction` of the `r2_buckets` entry.                                                                                                                                                                 |
-| `accountId`    | Account used for the S3 endpoint and the bucket identity. Defaults to `CF_ACCOUNT_ID`; normally leave it out.                                                                                                            |
-| `signer`       | `^[A-Z][A-Z0-9_]*$`. Without it uploads to this bucket fail (`no_profile`).                                                                                                                                              |
-| `publicOrigin` | HTTPS origin without a path; a trailing slash is removed. Makes every object in the bucket publicly readable; see [install.md](./install.md#adding-a-paid-zone-with-snippets). A track cannot use the origin's hostname. |
+| Field          | Rules                                                                                                                                                                                                                                                            |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| key (`R2`)     | Must equal the `binding` of an `r2_buckets` entry.                                                                                                                                                                                                               |
+| `bucket`       | The bucket's name. Optional: without it r-trax learns the name and jurisdiction from the Cloudflare API ([Workers Scripts Read](#permissions-by-feature)). Values in the entry win over the API's. If you rename the bucket at install time, change it here too. |
+| `jurisdiction` | Must match the `jurisdiction` of the `r2_buckets` entry.                                                                                                                                                                                                         |
+| `accountId`    | Account used for the S3 endpoint and the bucket identity. Defaults to `CF_ACCOUNT_ID`; normally leave it out.                                                                                                                                                    |
+| `signer`       | `^[A-Z][A-Z0-9_]*$`. Without it uploads to this bucket fail (`no_profile`).                                                                                                                                                                                      |
+| `publicOrigin` | HTTPS origin without a path; a trailing slash is removed. Makes every object in the bucket publicly readable; see [install.md](./install.md#adding-a-paid-zone-with-snippets). A track cannot use the origin's hostname.                                         |
 
 ### Secrets
 
-| Secret                                  | Required    | Purpose                                                  | Without it                                                                                                                             |
-| --------------------------------------- | ----------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `R2_SIGNER_<PROFILE>_ACCESS_KEY_ID`     | for uploads | Access Key ID of the profile's R2 token.                 | Uploads to buckets using the profile fail with `signer_not_configured`.                                                                |
-| `R2_SIGNER_<PROFILE>_SECRET_ACCESS_KEY` | for uploads | Matching Secret Access Key.                              | Same.                                                                                                                                  |
-| `CF_API_TOKEN`                          | no          | Cloudflare API token ([above](#permissions-by-feature)). | Zones, hostname checks and route or snippet changes fail with `setup_incomplete`; Setup shows how to add it. Live tracks keep serving. |
+| Secret                                  | Required    | Purpose                                                  | Without it                                                                                                                                                                                            |
+| --------------------------------------- | ----------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `R2_SIGNER_<PROFILE>_ACCESS_KEY_ID`     | for uploads | Access Key ID of the profile's R2 token.                 | Uploads to buckets using the profile fail with `signer_not_configured`.                                                                                                                               |
+| `R2_SIGNER_<PROFILE>_SECRET_ACCESS_KEY` | for uploads | Matching Secret Access Key.                              | Same.                                                                                                                                                                                                 |
+| `CF_API_TOKEN`                          | no          | Cloudflare API token ([above](#permissions-by-feature)). | Zones, hostname checks and route or snippet changes fail with `setup_incomplete`; bound buckets without a `bucket` in `BUCKETS` stay `unmapped`. Setup shows how to add it. Live tracks keep serving. |
 
 ## See also
 

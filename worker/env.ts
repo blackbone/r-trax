@@ -37,6 +37,10 @@ export type Config = {
 	accountId: string;
 	workerName: string;
 	buckets: Record<string, BucketProfile>;
+	/** Raw BUCKETS entries; one without `bucket` is completed from the Cloudflare API (storage.ts). */
+	bucketEntries: Record<string, BucketEntry>;
+	/** Why the bucket names of undescribed R2 bindings could not be learned; null = not needed or learned. */
+	discoveryFailure: string | null;
 	upload: {
 		singleMaxBytes: number;
 		partBytes: number;
@@ -114,8 +118,9 @@ const int = (min: number, max: number, dflt: number) =>
 	z.coerce.number().int().min(min).max(max).default(dflt);
 const str = z.string().default("");
 
+export type BucketEntry = z.infer<typeof BucketEntry>;
 const BucketEntry = z.object({
-	bucket: z.string().min(1),
+	bucket: z.string().min(1).optional(),
 	jurisdiction: z.enum(["eu", "fedramp", "us"]).optional(),
 	accountId: z.string().min(1).optional(),
 	signer: z
@@ -154,6 +159,28 @@ const Vars = z.object({
 	VERIFY_PAGES_PER_STEP: int(1, 100, 1),
 });
 
+/** The profile of `binding`; `bucket` and `fallback` (jurisdiction) are used where the entry names none. */
+export function bucketProfile(
+	binding: string,
+	b: BucketEntry,
+	bucket: string,
+	defaultAccountId: string,
+	fallback?: BucketEntry["jurisdiction"],
+): BucketProfile {
+	const accountId = b.accountId ?? defaultAccountId;
+	const j = b.jurisdiction ?? fallback;
+	return {
+		binding,
+		bucket: b.bucket ?? bucket,
+		accountId,
+		jurisdiction: j ?? "default",
+		identity: `${accountId}/${j ?? "default"}/${b.bucket ?? bucket}`,
+		s3Endpoint: `https://${accountId}${j ? `.${j}` : ""}.r2.cloudflarestorage.com`,
+		signer: b.signer ?? null,
+		publicOrigin: b.publicOrigin?.replace(/\/$/, "") ?? null,
+	};
+}
+
 const memo = new WeakMap<object, Config>();
 
 /** zod-validated, memoised per isolate. Throws ApiError("setup_incomplete", …, { missing }) — names only, never values. */
@@ -176,20 +203,14 @@ export function loadConfig(env: Env): Config {
 		);
 	}
 	const buckets: Record<string, BucketProfile> = {};
-	for (const [binding, b] of Object.entries(parsed.BUCKETS)) {
-		const accountId = b.accountId ?? parsed.CF_ACCOUNT_ID;
-		const jurisdiction = b.jurisdiction ?? "default";
-		buckets[binding] = {
-			binding,
-			bucket: b.bucket,
-			accountId,
-			jurisdiction,
-			identity: `${accountId}/${jurisdiction}/${b.bucket}`,
-			s3Endpoint: `https://${accountId}${b.jurisdiction ? `.${b.jurisdiction}` : ""}.r2.cloudflarestorage.com`,
-			signer: b.signer ?? null,
-			publicOrigin: b.publicOrigin?.replace(/\/$/, "") ?? null,
-		};
-	}
+	for (const [binding, b] of Object.entries(parsed.BUCKETS))
+		if (b.bucket)
+			buckets[binding] = bucketProfile(
+				binding,
+				b,
+				b.bucket,
+				parsed.CF_ACCOUNT_ID,
+			);
 	const cfg: Config = {
 		adminHostname: parsed.ADMIN_HOSTNAME.toLowerCase(),
 		// "team.cloudflareaccess.com" and "https://team.cloudflareaccess.com/" both mean the issuer origin.
@@ -200,6 +221,8 @@ export function loadConfig(env: Env): Config {
 		accountId: parsed.CF_ACCOUNT_ID,
 		workerName: parsed.WORKER_NAME,
 		buckets,
+		bucketEntries: parsed.BUCKETS,
+		discoveryFailure: null,
 		upload: {
 			singleMaxBytes: parsed.UPLOAD_SINGLE_MAX_BYTES,
 			partBytes: parsed.UPLOAD_PART_BYTES,
