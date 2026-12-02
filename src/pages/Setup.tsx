@@ -21,8 +21,18 @@ const TOKEN_URL = `https://dash.cloudflare.com/profile/api-tokens?permissionGrou
 	]),
 )}&accountId=*&zoneId=all&name=r-trax`;
 
+// No account id needed: the dashboard asks for the account, then opens R2 → Create User API Token.
+const R2_TOKEN_URL =
+	"https://dash.cloudflare.com/?to=/:account/r2/api-tokens/create%3Ftype%3Duser";
+
 const SIGNER_COMMANDS = `npx wrangler secret put R2_SIGNER_DEFAULT_ACCESS_KEY_ID
 npx wrangler secret put R2_SIGNER_DEFAULT_SECRET_ACCESS_KEY`;
+
+const ACCESS: Record<string, string> = {
+	reachable: "reachable",
+	not_in_token: "not in the R2 token",
+	unknown: "unknown",
+};
 
 // What to do when r-trax could not learn the bucket behind an R2 binding (GET /buckets reasons).
 const DISCOVERY: Record<string, string> = {
@@ -31,7 +41,7 @@ const DISCOVERY: Record<string, string> = {
 	no_account_id:
 		"CF_ACCOUNT_ID is not set, so r-trax cannot ask Cloudflare which bucket is behind each R2 binding. Set it in wrangler.jsonc and deploy again, or name the bucket in BUCKETS.",
 	token_permission_missing:
-		"The API token lacks Account → Workers Scripts → Read for this Worker's account. Add it to the token (the Create token link pre-selects it), or name the bucket in BUCKETS.",
+		"The API token lacks Account → Workers Scripts → Read for this Worker's account. Add it to the token (the Create the API token link pre-selects it), or name the bucket in BUCKETS.",
 	worker_not_found:
 		"Cloudflare has no Worker named WORKER_NAME in CF_ACCOUNT_ID. Set WORKER_NAME to the deployed Worker's name and deploy again, or name the bucket in BUCKETS.",
 	cloudflare_unavailable:
@@ -107,7 +117,13 @@ export default function Setup({ me }: { me: MeDto }) {
 		[refresh],
 	);
 	const buckets = useLoad(
-		(signal) => api<Page<BucketInfo>>("GET", "/buckets", undefined, { signal }),
+		(signal) =>
+			api<Page<BucketInfo>>(
+				"GET",
+				`/buckets?access=true${refresh ? "&refresh=true" : ""}`,
+				undefined,
+				{ signal },
+			),
 		[refresh],
 	);
 	const ze = zones.error;
@@ -116,9 +132,6 @@ export default function Setup({ me }: { me: MeDto }) {
 		ze.code === "setup_incomplete" &&
 		String(ze.body?.details?.missing).includes("CF_API_TOKEN");
 	const z = zones.data;
-	const signerMissing = buckets.data?.items.some(
-		(b) => b.signer !== "configured",
-	);
 	return (
 		<>
 			<h1>Setup</h1>
@@ -127,6 +140,11 @@ export default function Setup({ me }: { me: MeDto }) {
 			</button>
 
 			<h2>Cloudflare API token</h2>
+			<p>
+				The main token lets r-trax read zones and DNS, manage Worker routes and
+				Snippets, and learn bucket names. It gets no R2 permission: uploads use
+				the separate R2 token below.
+			</p>
 			{noToken ? (
 				<p>No API token is configured.</p>
 			) : ze !== undefined ? (
@@ -141,7 +159,7 @@ export default function Setup({ me }: { me: MeDto }) {
 			)}
 			<p>
 				<a href={TOKEN_URL} target="_blank" rel="noreferrer">
-					Create token
+					Create the API token
 				</a>
 			</p>
 			<p>
@@ -166,6 +184,43 @@ export default function Setup({ me }: { me: MeDto }) {
 			<p>
 				r-trax never asks for the token value here and never stores it anywhere
 				but that secret.
+			</p>
+
+			<h2>R2 token</h2>
+			<p>
+				Browsers and CI upload files straight to R2 through short-lived signed
+				links. They are signed with an R2 API token, and its bucket list decides
+				which buckets accept uploads.
+			</p>
+			<p>
+				<a href={R2_TOKEN_URL} target="_blank" rel="noreferrer">
+					Create the R2 token
+				</a>
+			</p>
+			<ol>
+				<li>Pick this Worker's account if the dashboard asks.</li>
+				<li>Under Permissions choose Object Read &amp; Write.</li>
+				<li>
+					Choose Apply to specific buckets only and tick the buckets r-trax may
+					upload to.
+				</li>
+				<li>
+					Create the token and copy the Access Key ID and the Secret Access Key.
+					The secret is shown only once.
+				</li>
+				<li>Store both as Worker secrets, in the project folder:</li>
+			</ol>
+			<pre>{SIGNER_COMMANDS}</pre>
+			<p>
+				Then press Refresh. To add or remove a bucket later, edit the token's
+				bucket list in the dashboard; no redeploy is needed. The Upload key
+				column below shows the result after Refresh.
+			</p>
+			<p>
+				A bucket can use its own key instead: give it a <code>signer</code> in{" "}
+				<code>BUCKETS</code> and store{" "}
+				<code>R2_SIGNER_&lt;PROFILE&gt;_ACCESS_KEY_ID</code> and{" "}
+				<code>R2_SIGNER_&lt;PROFILE&gt;_SECRET_ACCESS_KEY</code>.
 			</p>
 
 			<h2>Zones</h2>
@@ -223,6 +278,7 @@ export default function Setup({ me }: { me: MeDto }) {
 								<th>Jurisdiction</th>
 								<th>Status</th>
 								<th>Upload signing</th>
+								<th>Upload key</th>
 								<th>Public origin</th>
 								<th>Reasons</th>
 							</tr>
@@ -235,6 +291,7 @@ export default function Setup({ me }: { me: MeDto }) {
 									<td>{b.jurisdiction ?? "—"}</td>
 									<td>{b.status}</td>
 									<td>{b.signer}</td>
+									<td>{b.uploadAccess ? ACCESS[b.uploadAccess] : "—"}</td>
 									<td className="mono">{b.publicOrigin ?? "—"}</td>
 									<td>{b.reasons.join(", ")}</td>
 								</tr>
@@ -254,18 +311,6 @@ export default function Setup({ me }: { me: MeDto }) {
 				.map((r) => (
 					<p key={r}>{DISCOVERY[r]}</p>
 				))}
-			{signerMissing && (
-				<>
-					<p>
-						Upload signing needs the secrets{" "}
-						<code>R2_SIGNER_&lt;PROFILE&gt;_ACCESS_KEY_ID</code> and{" "}
-						<code>R2_SIGNER_&lt;PROFILE&gt;_SECRET_ACCESS_KEY</code>, where{" "}
-						<code>&lt;PROFILE&gt;</code> is the bucket's <code>signer</code> in{" "}
-						<code>BUCKETS</code>.
-					</p>
-					<pre>{SIGNER_COMMANDS}</pre>
-				</>
-			)}
 
 			<h2>Upload limits</h2>
 			<dl>

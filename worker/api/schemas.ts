@@ -98,6 +98,13 @@ export const BucketInfoSchema = z
 		signer: z.enum(["configured", "no_profile", "secret_missing"]),
 		publicOrigin: z.string().nullable(),
 		reasons: z.array(z.string()),
+		uploadAccess: z
+			.enum(["reachable", "not_in_token", "unknown"])
+			.optional()
+			.openapi({
+				description:
+					"Only with ?access=true, for ok buckets with a configured signer: can the upload key list the bucket (200 / 403 / other)",
+			}),
 	})
 	.openapi("BucketInfo");
 export type BucketInfo = z.infer<typeof BucketInfoSchema>;

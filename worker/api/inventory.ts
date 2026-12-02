@@ -1,7 +1,7 @@
 import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
 import { requireAdmin } from "../auth";
 import { listHosts, listZones } from "../inventory";
-import { listBuckets } from "../storage";
+import { listBuckets, withUploadAccess } from "../storage";
 import type { AppEnv } from "./app";
 import {
 	BucketInfoSchema,
@@ -12,19 +12,28 @@ import {
 	ZonesResponseSchema,
 } from "./schemas";
 
+const Refresh = z
+	.enum(["true", "false"])
+	.optional()
+	.openapi({ description: "true bypasses the 5-minute cache" });
+
 const bucketsRoute = createRoute({
 	method: "get",
 	path: "/buckets",
+	request: {
+		query: z.object({
+			refresh: Refresh,
+			access: z.enum(["true", "false"]).optional().openapi({
+				description:
+					"true adds uploadAccess: one S3 list call per bucket with the upload key, cached 5 minutes (the Setup page)",
+			}),
+		}),
+	},
 	responses: {
 		200: jsonContent(pageOf(BucketInfoSchema), "R2 bindings of this Worker"),
 		...errorResponses,
 	},
 });
-
-const Refresh = z
-	.enum(["true", "false"])
-	.optional()
-	.openapi({ description: "true bypasses the 5-minute cache" });
 
 const zonesRoute = createRoute({
 	method: "get",
@@ -61,10 +70,21 @@ const hostsRoute = createRoute({
 });
 
 export function registerInventory(app: OpenAPIHono<AppEnv>): void {
-	app.openapi(bucketsRoute, (c) => {
+	app.openapi(bucketsRoute, async (c) => {
 		const { env, cfg, id } = c.var.ctx;
 		requireAdmin(id);
-		return c.json({ items: listBuckets(env, cfg), nextCursor: null }, 200);
+		const q = c.req.valid("query");
+		const items = listBuckets(env, cfg);
+		return c.json(
+			{
+				items:
+					q.access === "true"
+						? await withUploadAccess(env, cfg, items, q.refresh === "true")
+						: items,
+				nextCursor: null,
+			},
+			200,
+		);
 	});
 
 	app.openapi(zonesRoute, async (c) => {

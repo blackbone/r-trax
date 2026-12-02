@@ -42,6 +42,7 @@ Version 1. The code is finished and the local test suite passes (54 files, 745 t
 - Cloudflare Access end to end, including service tokens.
 - Learning R2 bucket names from the Worker's settings through the API (Workers Scripts Read).
 - Browser upload with a bucket CORS rule configured.
+- The Upload key column in Setup: that R2 answers the list call with 403 for a bucket outside the R2 token. (The Create the R2 token link was checked in a real dashboard.)
 - CPU time on Workers Free.
 - The whole Quickstart and First publish below, including the Deploy to Cloudflare button: they have not been run on a fresh account.
 

@@ -65,6 +65,15 @@
             "items": {
               "type": "string"
             }
+          },
+          "uploadAccess": {
+            "type": "string",
+            "enum": [
+              "reachable",
+              "not_in_token",
+              "unknown"
+            ],
+            "description": "Only with ?access=true, for ok buckets with a configured signer: can the upload key list the bucket (200 / 403 / other)"
           }
         },
         "required": [
@@ -2426,6 +2435,36 @@
     },
     "/api/v1/buckets": {
       "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "true bypasses the 5-minute cache"
+            },
+            "required": false,
+            "description": "true bypasses the 5-minute cache",
+            "name": "refresh",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "true adds uploadAccess: one S3 list call per bucket with the upload key, cached 5 minutes (the Setup page)"
+            },
+            "required": false,
+            "description": "true adds uploadAccess: one S3 list call per bucket with the upload key, cached 5 minutes (the Setup page)",
+            "name": "access",
+            "in": "query"
+          }
+        ],
         "responses": {
           "200": {
             "description": "R2 bindings of this Worker",

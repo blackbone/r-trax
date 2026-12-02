@@ -5,12 +5,18 @@ import {
 	bucketProfile,
 	type Config,
 	type Ctx,
+	LIMITS,
 	secret,
 } from "./env";
 import { ApiError } from "./errors";
 import { Budget } from "./operations";
 import { POINTER_MAX_BYTES } from "./shared/route.js";
-import type { ObjectMeta } from "./signer";
+import {
+	getSigner,
+	type ObjectMeta,
+	signerKeys,
+	type UploadAccess,
+} from "./signer";
 
 export function isR2Bucket(v: unknown): v is R2Bucket {
 	const b = v as Record<string, unknown> | null;
@@ -39,6 +45,8 @@ export type BucketInfo = {
 	signer: "configured" | "no_profile" | "secret_missing";
 	publicOrigin: string | null;
 	reasons: string[];
+	/** Only from withUploadAccess, for ok buckets with a configured signer. */
+	uploadAccess?: UploadAccess;
 };
 
 function r2Bindings(env: Env): string[] {
@@ -140,12 +148,8 @@ export function listBuckets(env: Env, cfg: Config): BucketInfo[] {
 	return names.map((binding): BucketInfo => {
 		const p = cfg.buckets[binding];
 		const bound = found.includes(binding);
-		const signer: BucketInfo["signer"] = !p?.signer
-			? "no_profile"
-			: secret(env, `R2_SIGNER_${p.signer}_ACCESS_KEY_ID`) &&
-					secret(env, `R2_SIGNER_${p.signer}_SECRET_ACCESS_KEY`)
-				? "configured"
-				: "secret_missing";
+		const keys = signerKeys(env, p?.signer);
+		const signer = typeof keys === "string" ? keys : "configured";
 		const reasons = [
 			...(!p ? ["unmapped"] : []),
 			...(!p && bound && cfg.discoveryFailure ? [cfg.discoveryFailure] : []),
@@ -169,6 +173,40 @@ export function listBuckets(env: Env, cfg: Config): BucketInfo[] {
 			reasons,
 		};
 	});
+}
+
+/** Per isolate, per binding: the last upload-key check (design: at most one S3 call per TTL). */
+const accessChecks = new WeakMap<
+	object,
+	Map<string, { until: number; result: Promise<UploadAccess> }>
+>();
+
+/**
+ * Adds uploadAccess to ok buckets with a configured signer: one S3 ListObjectsV2 per bucket,
+ * cached LIMITS.inventoryTtlMs per isolate; `refresh` bypasses the cache. Only for the Setup page.
+ */
+export async function withUploadAccess(
+	env: Env,
+	cfg: Config,
+	items: BucketInfo[],
+	refresh: boolean,
+): Promise<BucketInfo[]> {
+	const checks = accessChecks.get(env) ?? new Map();
+	accessChecks.set(env, checks);
+	return Promise.all(
+		items.map(async (b) => {
+			if (b.status !== "ok" || b.signer !== "configured") return b;
+			let hit = checks.get(b.binding);
+			if (refresh || !hit || hit.until < Date.now()) {
+				hit = {
+					until: Date.now() + LIMITS.inventoryTtlMs,
+					result: getSigner(env, cfg.buckets[b.binding]).uploadAccess(),
+				};
+				checks.set(b.binding, hit);
+			}
+			return { ...b, uploadAccess: await hit.result };
+		}),
+	);
 }
 
 /** The bucket_unavailable message for a binding's status (also used by track validation). */

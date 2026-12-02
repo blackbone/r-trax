@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { HttpResponse, http } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
 	Capability,
 	ZoneDetailResponse,
@@ -10,7 +10,7 @@ import { cloudflareApi } from "../../worker/cloudflare";
 import { type Ctx, loadConfig } from "../../worker/env";
 import { listZones, zoneCapabilities } from "../../worker/inventory";
 import { Budget } from "../../worker/operations";
-import { listBuckets } from "../../worker/storage";
+import { listBuckets, withUploadAccess } from "../../worker/storage";
 import { serveJwks } from "../helpers/access";
 import { call, SERVICE, seedUser } from "../helpers/api";
 import {
@@ -88,6 +88,73 @@ describe("GET /buckets", () => {
 			"no_signer_profile",
 			"no_public_origin",
 		]);
+	});
+});
+
+describe("upload key reach (GET /buckets?access=true)", () => {
+	const S3 = `https://${env.CF_ACCOUNT_ID}.r2.cloudflarestorage.com`;
+	/** Answers ListObjectsV2 per bucket and counts the calls. */
+	function s3(status: Record<string, number>) {
+		const calls: string[] = [];
+		network.use(
+			http.get(`${S3}/:bucket`, ({ params }) => {
+				const b = String(params.bucket);
+				calls.push(b);
+				return new HttpResponse("", { status: status[b] ?? 500 });
+			}),
+		);
+		return calls;
+	}
+
+	it("checks only ok + configured buckets, caches 5 minutes and refresh bypasses", async () => {
+		const e = { ...env, R2_WEB_ALIAS: undefined } as unknown as Env;
+		const cfg = loadConfig(e);
+		const calls = s3({ "example-web": 200, "example-config": 403 });
+		const access = async (refresh = false) =>
+			(await withUploadAccess(e, cfg, listBuckets(e, cfg), refresh)).map(
+				(b) => [b.binding, b.uploadAccess],
+			);
+		expect(await access()).toEqual([
+			["R2_CONFIG", "not_in_token"],
+			["R2_WEB", "reachable"],
+			["R2_WEB_ALIAS", undefined],
+		]);
+		await access();
+		expect(calls).toHaveLength(2);
+		await access(true);
+		expect(calls).toHaveLength(4);
+		vi.useFakeTimers({ now: Date.now() + 300_001 });
+		try {
+			await access();
+		} finally {
+			vi.useRealTimers();
+		}
+		expect(calls).toHaveLength(6);
+	});
+
+	it("makes no S3 call for buckets without a configured signer", async () => {
+		const e = {
+			...env,
+			R2_SIGNER_DEFAULT_SECRET_ACCESS_KEY: "",
+		} as unknown as Env;
+		const cfg = loadConfig(e);
+		const items = await withUploadAccess(e, cfg, listBuckets(e, cfg), true);
+		expect(items.every((b) => b.uploadAccess === undefined)).toBe(true);
+	});
+
+	it("returns the field on the Setup query and no key or signature", async () => {
+		s3({ "example-web": 200, "example-config": 200 });
+		const res = await call("GET", "/buckets?access=true&refresh=true", {
+			as: SERVICE,
+		});
+		expect(res.status).toBe(200);
+		const text = await res.text();
+		const { items } = JSON.parse(text) as { items: Record<string, unknown>[] };
+		expect(items.find((b) => b.binding === "R2_WEB")?.uploadAccess).toBe(
+			"reachable",
+		);
+		for (const v of ["Signature", "Credential", "X-Amz", "AWS4"])
+			expect(text).not.toContain(v);
 	});
 });
 

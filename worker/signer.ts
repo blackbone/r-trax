@@ -18,6 +18,8 @@ export type SignedRequest = {
 	expiresAt: number;
 };
 export type PartInfo = { partNumber: number; size: number; etag: string };
+/** Can the upload key reach the bucket: 200 / 403 / anything else to ListObjectsV2. */
+export type UploadAccess = "reachable" | "not_in_token" | "unknown";
 
 export interface UploadSigner {
 	/**
@@ -52,6 +54,8 @@ export interface UploadSigner {
 		uploadId: string,
 		parts: PartInfo[],
 	): Promise<"completed" | "exists" | "no_such_upload" | "invalid_parts">;
+	/** Server-side, header-signed S3 ListObjectsV2 with max-keys=1; never throws. */
+	uploadAccess(): Promise<UploadAccess>;
 }
 
 /** Derived signing keys, one map per isolate: the four-step HMAC derivation runs once per day and secret. */
@@ -74,19 +78,36 @@ const unavailable = () =>
 		5,
 	);
 
+/**
+ * The signing keys of a bucket: its own `signer` profile, else DEFAULT (the R2 token from Setup).
+ * no_profile: no `signer` and no DEFAULT secrets; secret_missing: the named profile lacks a secret.
+ */
+export function signerKeys(
+	env: Env,
+	signer: string | null | undefined,
+):
+	| { accessKeyId: string; secretAccessKey: string }
+	| "no_profile"
+	| "secret_missing" {
+	const name = signer ?? "DEFAULT";
+	const accessKeyId = secret(env, `R2_SIGNER_${name}_ACCESS_KEY_ID`);
+	const secretAccessKey = secret(env, `R2_SIGNER_${name}_SECRET_ACCESS_KEY`);
+	if (accessKeyId && secretAccessKey) return { accessKeyId, secretAccessKey };
+	return signer ? "secret_missing" : "no_profile";
+}
+
 /** Throws ApiError("signer_not_configured", …, { binding }) when the profile or its secrets are missing. */
 export function getSigner(env: Env, profile: BucketProfile): UploadSigner {
-	const accessKeyId =
-		profile.signer && secret(env, `R2_SIGNER_${profile.signer}_ACCESS_KEY_ID`);
-	const secretAccessKey =
-		profile.signer &&
-		secret(env, `R2_SIGNER_${profile.signer}_SECRET_ACCESS_KEY`);
-	if (!accessKeyId || !secretAccessKey)
+	const keys = signerKeys(env, profile.signer);
+	if (typeof keys === "string")
 		throw new ApiError(
 			"signer_not_configured",
-			`Uploads to ${profile.binding} are not possible: give it a signer in BUCKETS and store the R2_SIGNER_<NAME>_ACCESS_KEY_ID and R2_SIGNER_<NAME>_SECRET_ACCESS_KEY secrets with wrangler secret put.`,
+			profile.signer
+				? `Uploads to ${profile.binding} are not possible: store the R2_SIGNER_${profile.signer}_ACCESS_KEY_ID and R2_SIGNER_${profile.signer}_SECRET_ACCESS_KEY secrets with wrangler secret put.`
+				: `Uploads to ${profile.binding} are not possible: create the R2 token on the Setup page and store it as the R2_SIGNER_DEFAULT_ACCESS_KEY_ID and R2_SIGNER_DEFAULT_SECRET_ACCESS_KEY secrets with wrangler secret put.`,
 			{ binding: profile.binding },
 		);
+	const { accessKeyId, secretAccessKey } = keys;
 	const objectUrl = (key: string) =>
 		`${profile.s3Endpoint}/${profile.bucket}/${encodeKey(key)}`;
 	const presign = async (
@@ -221,6 +242,22 @@ export function getSigner(env: Env, profile: BucketProfile): UploadSigner {
 			)
 				return "invalid_parts";
 			throw unavailable();
+		},
+		async uploadAccess() {
+			try {
+				const res = await client.fetch(
+					`${profile.s3Endpoint}/${profile.bucket}?list-type=2&max-keys=1`,
+					{ signal: AbortSignal.timeout(S3_TIMEOUT_MS) },
+				);
+				await res.body?.cancel();
+				return res.status === 200
+					? "reachable"
+					: res.status === 403
+						? "not_in_token"
+						: "unknown";
+			} catch {
+				return "unknown";
+			}
 		},
 	};
 }

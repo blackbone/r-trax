@@ -73,29 +73,33 @@ Setup checks the token only by reading: it lists zones, then per zone reads DNS 
 
 To rotate: create a new token, run `wrangler secret put CF_API_TOKEN` again, press Refresh, then delete the old token in the dashboard.
 
-## R2 signing credentials
+## The R2 token
+
+r-trax uses two tokens. The API token above (`CF_API_TOKEN`) has no R2 permission. Uploads are signed with a second one, an R2 API token, and its bucket list decides which buckets accept uploads.
 
 A Workers R2 binding cannot create presigned URLs. Browser and CI uploads send files straight to R2 through short-lived presigned URLs, and finalizing a multipart upload goes through the S3 API. Both need an S3 access key. Without it everything else still works but uploads fail with `503 signer_not_configured`.
 
-Create the credentials:
+Create it from Setup, **Create the R2 token**. The button opens `https://dash.cloudflare.com/?to=/:account/r2/api-tokens/create%3Ftype%3Duser`: after the account picker it lands on R2, Create User API Token (checked in a real dashboard, 2026-12-02). The page cannot be pre-filled:
 
-1. Dashboard, R2, Manage API tokens, create an API token.
-2. Permission **Object Read & Write**. Only the Object permissions can be limited to specific buckets: limit it to the buckets that use this profile. Do not grant Admin permissions.
-3. Copy the Access Key ID and the Secret Access Key; the secret is shown once.
-4. Store them, here for the profile `DEFAULT`:
+1. Permission **Object Read & Write**. Do not grant Admin permissions.
+2. **Apply to specific buckets only**, and tick the buckets r-trax may upload to.
+3. Create the token and copy the Access Key ID and the Secret Access Key; the secret is shown once.
+4. Store them as the `DEFAULT` profile:
 
 ```sh
 npx wrangler secret put R2_SIGNER_DEFAULT_ACCESS_KEY_ID
 npx wrangler secret put R2_SIGNER_DEFAULT_SECRET_ACCESS_KEY
 ```
 
+To let r-trax upload to another bucket, or to stop it, add or remove the bucket in this token in the dashboard. No redeploy and no `BUCKETS` entry is needed.
+
 Profiles:
 
-- A profile is a name in capitals, digits and underscores starting with a letter (`DEFAULT`, `CONFIG`, `EU_BACKUP`). It is set per bucket as `"signer": "<PROFILE>"` in `BUCKETS`.
-- The secrets of profile `X` are `R2_SIGNER_X_ACCESS_KEY_ID` and `R2_SIGNER_X_SECRET_ACCESS_KEY`.
-- One profile may serve several buckets (limit the R2 token to all of them), or each bucket may have its own profile.
-- A bucket in a jurisdiction (`eu`, `fedramp`, `us`) is reached through its own endpoint; r-trax derives it from `jurisdiction` in `BUCKETS`.
-- The signer status in Setup is `configured`, `no_profile` or `secret_missing`.
+- Every bucket whose `BUCKETS` entry has no `signer`, or that has no entry at all, signs with `DEFAULT`.
+- A bucket with its own key gets `"signer": "<PROFILE>"` in `BUCKETS`. A profile is a name in capitals, digits and underscores starting with a letter (`CONFIG`, `EU_BACKUP`). Its secrets are `R2_SIGNER_<PROFILE>_ACCESS_KEY_ID` and `R2_SIGNER_<PROFILE>_SECRET_ACCESS_KEY`. Such a bucket never falls back to `DEFAULT`.
+- A bucket in a jurisdiction (`eu`, `fedramp`, `us`) is reached through its own endpoint; r-trax derives it from `jurisdiction` (from `BUCKETS` or learned from the API).
+- The signer status in Setup is `configured`, `no_profile` (no `signer` and no `DEFAULT` secrets) or `secret_missing` (the bucket's own profile lacks a secret).
+- The **Upload key** column in Setup shows whether the key reaches each bucket: `reachable`, `not in the R2 token` or `unknown`. r-trax checks it with one S3 list call (`ListObjectsV2`, one key) per bucket that is `ok` and `configured`: 200 is reachable, 403 is not in the token, any other answer is unknown. Only the Setup page asks for it; the answer is cached for 5 minutes and **Refresh** checks again. Uploads, the track form and public delivery never make this call. Not checked on live Cloudflare: that R2 answers 403 for a bucket outside the token's list.
 
 > What was verified live (2026-12-02, one real R2 bucket, by a script, not through a deployed r-trax): a presigned single PUT with signed `If-None-Match: *`, `Content-Type` and `Content-Length` (a second PUT to the same URL answers 412 and keeps the stored bytes; another length, type or missing header answers 403); presigned multipart parts; completing a multipart upload with `If-None-Match: *`; rejection of unequal parts; tampered or expired URLs answer 403. Not verified: bucket CORS with browser uploads ([r2-cors.md](./r2-cors.md)), parts above 6 MiB, expiry of a part URL, concurrent PUTs to one key, and the whole path through a deployed Worker.
 
@@ -130,7 +134,7 @@ Everything is in `wrangler.jsonc`. After a change run `npm run deploy` (or, afte
 | `ADMIN_HOSTNAME`     | empty    | Empty: the Worker's own `*.workers.dev` address serves the UI and API. Set, for example `r-trax-admin.example.org`: only that hostname does. Every other hostname goes to public delivery. See [advanced.md](./advanced.md#custom-admin-hostname).                                                    |
 | `CF_ACCOUNT_ID`      | empty    | Account of the zones and buckets; used to build the R2 S3 endpoint for uploads and to tell your zones from other accounts'. Needed for uploads and for learning bucket names from the API. Not a secret.                                                                                              |
 | `WORKER_NAME`        | `r-trax` | Must equal `name`. Lets r-trax recognise its own routes and read its own R2 bindings from the API; the Worker cannot learn its name at runtime.                                                                                                                                                       |
-| `BUCKETS`            | `{}`     | Map from binding name to bucket description, below. Empty: a bound bucket is usable only if r-trax can learn its name from the API ([Workers Scripts Read](#permissions-by-feature)); uploads and Snippet mode still need an entry. Invalid JSON or entries: `503 setup_incomplete` naming `BUCKETS`. |
+| `BUCKETS`            | `{}`     | Map from binding name to bucket description, below. Empty: a bound bucket is usable only if r-trax can learn its name from the API ([Workers Scripts Read](#permissions-by-feature)); Snippet mode still needs an entry for `publicOrigin`. Invalid JSON or entries: `503 setup_incomplete` naming `BUCKETS`. |
 
 Upload sizes, URL lifetime, work budgets and the Worker-mode route cache also have defaults in `worker/env.ts`. The defaults and ranges are in [limits.md](./limits.md#r-trax-settings); to change one, add the var to `vars`.
 
@@ -142,7 +146,7 @@ Upload sizes, URL lifetime, work budgets and the Worker-mode route cache also ha
     "bucket": "r-trax-files",                       // optional with Workers Scripts Read: physical bucket name
     "jurisdiction": "eu",                           // optional: eu | fedramp | us
     "accountId": "00000000000000000000000000000000", // optional: account used for the S3 endpoint
-    "signer": "DEFAULT",                            // optional: profile of the signing secrets
+    "signer": "EXTRA",                              // optional: own signing profile instead of DEFAULT
     "publicOrigin": "https://files-origin.example.org" // optional: only for Snippet mode
   }
 }
@@ -154,14 +158,14 @@ Upload sizes, URL lifetime, work budgets and the Worker-mode route cache also ha
 | `bucket`       | The bucket's name. Optional: without it r-trax learns the name and jurisdiction from the Cloudflare API ([Workers Scripts Read](#permissions-by-feature)). Values in the entry win over the API's. If you rename the bucket at install time, change it here too. |
 | `jurisdiction` | Must match the `jurisdiction` of the `r2_buckets` entry.                                                                                                                                                                                                         |
 | `accountId`    | Account used for the S3 endpoint and the bucket identity. Defaults to `CF_ACCOUNT_ID`; normally leave it out.                                                                                                                                                    |
-| `signer`       | `^[A-Z][A-Z0-9_]*$`. Without it uploads to this bucket fail (`no_profile`).                                                                                                                                                                                      |
+| `signer`       | `^[A-Z][A-Z0-9_]*$`. Optional: without it the bucket signs uploads with the `DEFAULT` profile ([the R2 token](#the-r2-token)). Use it only for a bucket with its own key.                                                                                           |
 | `publicOrigin` | HTTPS origin without a path; a trailing slash is removed. Makes every object in the bucket publicly readable; see [install.md](./install.md#adding-a-paid-zone-with-snippets). A track cannot use the origin's hostname.                                         |
 
 ### Secrets
 
 | Secret                                  | Required    | Purpose                                                  | Without it                                                                                                                                                                                            |
 | --------------------------------------- | ----------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `R2_SIGNER_<PROFILE>_ACCESS_KEY_ID`     | for uploads | Access Key ID of the profile's R2 token.                 | Uploads to buckets using the profile fail with `signer_not_configured`.                                                                                                                               |
+| `R2_SIGNER_<PROFILE>_ACCESS_KEY_ID`     | for uploads | Access Key ID of the profile's R2 token.                 | Uploads to buckets using the profile (`DEFAULT`: every bucket without `signer`) fail with `signer_not_configured`.                                                                                                                               |
 | `R2_SIGNER_<PROFILE>_SECRET_ACCESS_KEY` | for uploads | Matching Secret Access Key.                              | Same.                                                                                                                                                                                                 |
 | `CF_API_TOKEN`                          | no          | Cloudflare API token ([above](#permissions-by-feature)). | Zones, hostname checks and route or snippet changes fail with `setup_incomplete`; bound buckets without a `bucket` in `BUCKETS` stay `unmapped`. Setup shows how to add it. Live tracks keep serving. |
 

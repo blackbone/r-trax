@@ -76,7 +76,7 @@ describe("bucket names learned from the Cloudflare API", () => {
 			status: "ok",
 			bucket: "extra-bucket",
 			jurisdiction: "eu",
-			signer: "no_profile",
+			signer: "configured",
 		});
 		const res = await admin(
 			e,
@@ -178,10 +178,6 @@ describe("bucket names learned from the Cloudflare API", () => {
 		settings(() => bindings());
 		const m = await bucket(envWith());
 		expect(m.status).toBe("unmapped");
-		expect(m.reasons).toEqual([
-			"unmapped",
-			"no_signer_profile",
-			"no_public_origin",
-		]);
+		expect(m.reasons).toEqual(["unmapped", "no_public_origin"]);
 	});
 });

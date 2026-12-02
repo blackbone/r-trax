@@ -719,7 +719,7 @@ export async function validateTrack(
 				"signer_not_configured",
 				null,
 				"storage.binding",
-				`No signing profile for ${storage.binding}: uploads to this track will fail until one is configured.`,
+				`Upload signing is not set up for ${storage.binding}: uploads to this track will fail until the R2 token from the Setup page (or a signer profile of its own) is stored.`,
 			),
 		);
 

@@ -3,7 +3,7 @@ import { HttpResponse, http } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadConfig } from "../../worker/env";
 import { encodeKey } from "../../worker/shared/route.js";
-import { getSigner, signingKeys } from "../../worker/signer";
+import { getSigner, signerKeys, signingKeys } from "../../worker/signer";
 import { network } from "../helpers/network";
 
 const profile = loadConfig(env).buckets.R2_WEB;
@@ -102,8 +102,8 @@ describe("signPut", () => {
 		expect(signingKeys.size).toBe(1);
 	});
 
-	it("throws signer_not_configured without a profile signer or its secrets", () => {
-		expect(() => getSigner(env, { ...profile, signer: null })).toThrowError(
+	it("throws signer_not_configured for an unknown profile or without its secrets", () => {
+		expect(() => getSigner(env, { ...profile, signer: "NOPE" })).toThrowError(
 			expect.objectContaining({ code: "signer_not_configured" }),
 		);
 		const e = {
@@ -217,5 +217,78 @@ describe("multipart", () => {
 		await expect(done()).rejects.toMatchObject({
 			code: "provider_unavailable",
 		});
+	});
+});
+
+describe("signing profile", () => {
+	const credential = async (e: Env, signer: string | null) =>
+		new URL(
+			(
+				await getSigner(e, { ...profile, signer }).signPut(
+					"k",
+					{ contentType: "text/plain" },
+					1,
+					60,
+					AT,
+				)
+			).url,
+		).searchParams.get("X-Amz-Credential");
+
+	it("signs with DEFAULT when the bucket names no signer", async () => {
+		expect(await credential(env, null)).toMatch(/^test\//);
+		expect(signerKeys(env, undefined)).not.toBeTypeOf("string");
+	});
+
+	it("uses an explicit profile and never falls back to DEFAULT", async () => {
+		const e = {
+			...env,
+			R2_SIGNER_X_ACCESS_KEY_ID: "x-key",
+			R2_SIGNER_X_SECRET_ACCESS_KEY: "x-secret",
+		} as unknown as Env;
+		expect(await credential(e, "X")).toMatch(/^x-key\//);
+		expect(signerKeys(env, "X")).toBe("secret_missing");
+		expect(() => getSigner(env, { ...profile, signer: "X" })).toThrowError(
+			expect.objectContaining({ code: "signer_not_configured" }),
+		);
+	});
+
+	it("without DEFAULT secrets a bucket with no signer is no_profile and points to the R2 token", () => {
+		const e = {
+			...env,
+			R2_SIGNER_DEFAULT_ACCESS_KEY_ID: "",
+		} as unknown as Env;
+		expect(signerKeys(e, null)).toBe("no_profile");
+		expect(() => getSigner(e, { ...profile, signer: null })).toThrowError(
+			expect.objectContaining({
+				code: "signer_not_configured",
+				message: expect.stringContaining("R2 token on the Setup page"),
+			}),
+		);
+	});
+});
+
+describe("uploadAccess", () => {
+	const LIST = `${profile.s3Endpoint}/example-web`;
+
+	it("maps 200 / 403 / other / network failure to reachable / not_in_token / unknown", async () => {
+		const seen: URL[] = [];
+		for (const [status, want] of [
+			[200, "reachable"],
+			[403, "not_in_token"],
+			[404, "unknown"],
+			[500, "unknown"],
+		] as const) {
+			network.use(
+				http.get(LIST, ({ request }) => {
+					seen.push(new URL(request.url));
+					return new HttpResponse("", { status });
+				}),
+			);
+			expect(await getSigner(env, profile).uploadAccess()).toBe(want);
+		}
+		expect(seen[0].searchParams.get("list-type")).toBe("2");
+		expect(seen[0].searchParams.get("max-keys")).toBe("1");
+		network.use(http.get(LIST, () => HttpResponse.error()));
+		expect(await getSigner(env, profile).uploadAccess()).toBe("unknown");
 	});
 });
